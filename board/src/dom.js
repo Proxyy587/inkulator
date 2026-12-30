@@ -1,0 +1,18 @@
+// Small helpers for building the plug-in's own buttons and boxes.
+/** Adds rules to the page (or shadow root) once. Works on sites that forbid <style> tags. */
+const sheets = new Map();
+export function addStyle(node, css) {
+  const root = node.getRootNode(); if (!sheets.has(css)) { const s = new CSSStyleSheet(); s.replaceSync(css); sheets.set(css, s); }
+  const s = sheets.get(css); if (root.adoptedStyleSheets && !root.adoptedStyleSheets.includes(s)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, s];
+}
+/** Some sites forbid innerHTML. Then the plain words are shown instead. */
+export function setHTML(node, html, plain = '') { try { node.innerHTML = html; } catch { node.textContent = plain; } }
+export const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+/** An SVG made of simple tags, built without innerHTML. */
+export function drawing(svg) {
+  const NS = 'http://www.w3.org/2000/svg', all = [...svg.matchAll(/<(svg|rect|circle|polyline|path)\b([^>]*?)\/?>/g)].map(([, tag, rest]) => { const e = document.createElementNS(NS, tag); for (const [, k, v] of rest.matchAll(/([\w-]+)="([^"]*)"/g)) if (k !== 'xmlns') e.setAttribute(k, v); return e; });
+  all[0].append(...all.slice(1)); return all[0];
+}
+export function button(label, icon, act) { const b = make('button'); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label); if (icon) b.append(drawing(`<svg viewBox="0 0 24 24" aria-hidden="true">${icon}`)); b.onclick = act; return b; }
+/** The board must not react to clicks and typing in the plug-in's own boxes. */
+export const keepIn = node => { for (const t of ['pointerdown', 'pointerup', 'mousedown', 'touchstart', 'wheel', 'keydown', 'keyup', 'paste', 'copy', 'dblclick', 'contextmenu']) node.addEventListener(t, e => e.stopPropagation(), { passive: t === 'touchstart' || t === 'wheel' }); };

@@ -1,0 +1,6 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Inkulator</title><link rel="stylesheet" href="popup.css"></head><body>
+<header><h1>Inkulator</h1><label class="switch" id="onbox" hidden><input type="checkbox" id="on" role="switch" aria-label="Answer my maths"><span></span></label></header>
+<main><p id="status" role="status"></p><button id="start" hidden>Write on this page</button><ul id="lines" aria-label="What was read"></ul></main>
+<section id="set" hidden><div class="row"><span>Angles</span><div class="two" role="radiogroup" aria-label="Angles"><button role="radio" data-deg="0">Radians</button><button role="radio" data-deg="1">Degrees</button></div></div><label class="row" id="paperbox" hidden><span>Paper behind my writing</span><input type="checkbox" id="paper"></label></section>
+<footer id="foot" hidden><button id="picture" hidden>Save as picture</button><button id="forget">Forget my handwriting</button></footer>
+<script type="module" src="popup.js"></script></body></html>

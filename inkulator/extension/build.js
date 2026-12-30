@@ -1,0 +1,7 @@
+// Builds the extension into extension/out (load that folder in the browser) and zips it.
+import { build } from 'esbuild'; import { cpSync, rmSync, mkdirSync, existsSync } from 'node:fs'; import { execFileSync } from 'node:child_process';
+const here = new URL('.', import.meta.url).pathname, up = here + '../', out = here + 'out/'; rmSync(out, { recursive: true, force: true }); mkdirSync(out);
+const alias = Object.fromEntries(['canvas', 'excalidraw', 'tldraw'].map(k => ['inkulator/' + k, up + `dist/${k}.js`]));
+await build({ entryPoints: ['boards.js', 'sheet.js'].map(f => here + 'src/' + f), outdir: out, bundle: true, minify: true, format: 'iife', target: 'chrome111', alias, logLevel: 'warning', logOverride: { 'ignored-bare-import': 'silent' } }); await build({ entryPoints: ['popup.js', 'background.js'].map(f => here + 'src/' + f), outdir: out, bundle: true, minify: true, format: 'esm', target: 'chrome111', logLevel: 'warning' });
+for (const f of ['manifest.json', 'popup.html', 'popup.css', 'icons']) cpSync(here + f, out + f, { recursive: true }); cpSync(up + 'NOTICE.md', out + 'NOTICE.md'); cpSync(up + 'node_modules/@fontsource-variable/shantell-sans/files/shantell-sans-latin-wght-normal.woff2', out + 'font.woff2');
+rmSync(here + 'inkulator-extension.zip', { force: true }); execFileSync('zip', ['-qr', '../inkulator-extension.zip', '.'], { cwd: out }); console.log('built extension/out and the zip');

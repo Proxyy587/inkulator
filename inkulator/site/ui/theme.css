@@ -1,0 +1,47 @@
+@import 'tailwindcss' source(none);
+@source './';
+@source '../pages';
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+@font-face { font-family: 'Shantell Sans'; src: url('fonts/shantell.woff2') format('woff2'); font-weight: 300 800; font-display: swap; }
+
+:root {
+  color-scheme: light; --radius: .75rem;
+  --background: #fff; --foreground: #18181b; --card: #fff; --card-foreground: #18181b; --popover: #fff; --popover-foreground: #18181b; --primary: #18181b; --primary-foreground: #fff;
+  --secondary: #f4f4f5; --secondary-foreground: #18181b; --muted: #f4f4f5; --muted-foreground: #63636b; --accent: #f4f4f5; --accent-foreground: #18181b; --destructive: #dc2626; --border: #e4e4e7; --input: #e4e4e7; --ring: #a1a1aa; --answer: #2f5fe0;
+}
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --background: #111; --foreground: #ededed; --card: #161616; --card-foreground: #ededed; --popover: #1a1a1a; --popover-foreground: #ededed; --primary: #ededed; --primary-foreground: #111;
+  --secondary: #1f1f1f; --secondary-foreground: #ededed; --muted: #1b1b1b; --muted-foreground: #a0a0a0; --accent: #222; --accent-foreground: #ededed; --destructive: #ef4444; --border: #282828; --input: #333; --ring: #6b6b6b; --answer: #7aa7ff;
+}
+@theme inline {
+  --font-sans: 'Shantell Sans', 'Comic Sans MS', cursive; --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --radius-sm: calc(var(--radius) - 4px); --radius-md: calc(var(--radius) - 2px); --radius-lg: var(--radius); --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background); --color-foreground: var(--foreground); --color-card: var(--card); --color-card-foreground: var(--card-foreground); --color-popover: var(--popover); --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary); --color-primary-foreground: var(--primary-foreground); --color-secondary: var(--secondary); --color-secondary-foreground: var(--secondary-foreground); --color-muted: var(--muted); --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent); --color-accent-foreground: var(--accent-foreground); --color-destructive: var(--destructive); --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring); --color-answer: var(--answer);
+}
+@layer base {
+  * { @apply border-border; }
+  html { -webkit-text-size-adjust: 100%; scroll-padding-top: 5rem; }
+  body { @apply bg-background text-foreground font-sans text-[17px] leading-relaxed antialiased; }
+  h1, h2, h3 { text-wrap: balance; } p { text-wrap: pretty; } button, select, [role=tab] { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+}
+/* The floating maths panel and our own whiteboard take their colours from here. */
+:root { --island-bg-color: var(--card); --text-primary-color: var(--foreground); --default-border-color: var(--border); --color-primary: var(--answer); --mi-answer: var(--answer); --button-hover-bg: var(--accent); --shadow-island: 0 0 0 1px var(--border); --ink-bar: var(--card); --ink-bar-text: var(--foreground); }
+
+/* Handwriting drawn by the engine */
+svg .ink, svg .answer, svg .faint { fill: none; stroke: var(--foreground); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; } svg .answer { stroke: var(--answer); } svg .faint { opacity: .18; } svg .dot { fill: var(--foreground); stroke: none; } svg .answer.dot, svg .point { fill: var(--answer); }
+svg .found rect { fill: none; stroke: var(--answer); stroke-width: 1.2; } svg .tag { font: 600 15px var(--font-sans, cursive); fill: var(--answer); text-anchor: middle; } svg .link { fill: none; stroke: var(--muted-foreground); stroke-width: 1.4; }
+svg .node rect { fill: var(--background); stroke: var(--foreground); stroke-width: 1.4; } svg .node.leaf rect { stroke: var(--border); } svg .node text { font: 500 15px 'Shantell Sans', cursive; text-anchor: middle; fill: var(--foreground); }
+svg .grid { stroke: var(--border); fill: none; } svg .axis, svg .tick { fill: none; stroke: var(--muted-foreground); stroke-width: 1.4; stroke-linecap: round; } svg .curve { fill: none; stroke: var(--answer); stroke-width: 3; stroke-linecap: round; } svg .curve.c1 { stroke: var(--foreground); } svg .key { fill: var(--background); stroke: var(--foreground); stroke-width: 1.8; }
+.drawn svg { width: 100%; height: 100%; display: block; overflow: visible; } .drawn .grid { display: none; }
+
+/* Long reading pages */
+.prose { max-width: 44rem; } .prose section { margin-top: 4rem; } .prose h2 { font-size: 1.6rem; line-height: 1.25; font-weight: 650; margin-bottom: .75rem; } .prose h3 { font-size: 1.12rem; font-weight: 650; margin: 2rem 0 .4rem; } .prose p { margin-bottom: 1rem; } .prose ol { list-style: decimal; padding-left: 1.4rem; margin-bottom: 1rem; } .prose li { margin-bottom: .4rem; } .prose a:not([data-slot]) { text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; }
+.prose code:not(pre code), .steps code { font-family: var(--font-mono, monospace); font-size: .84em; } .prose figure { margin: 2rem 0; } .prose figure svg { width: 100%; max-height: 300px; overflow: visible; } .prose figcaption { margin-top: 1rem; color: var(--muted-foreground); font-size: .95rem; }
+.prose td, .prose th { white-space: normal; vertical-align: top; padding-left: 0; } .prose table { font-size: 1rem; }
+.guess { display: grid; gap: .6rem; } .guess div { display: grid; grid-template-columns: 36px 1fr 56px; gap: 12px; align-items: center; } .guess b { font-size: 1.4rem; text-align: center; } .guess span { height: 6px; border-radius: 3px; background: var(--muted); overflow: hidden; } .guess i { display: block; height: 100%; background: var(--answer); transform-origin: 0 0; } .guess em { font-style: normal; color: var(--muted-foreground); }
+.c { color: var(--muted-foreground); }
+.prose .overflow-x-auto > table { width: 100%; border-collapse: collapse; } .prose .overflow-x-auto > table :is(td, th) { padding: .6rem 1rem .6rem 0; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; } .prose .overflow-x-auto > table .text-right { text-align: right; padding-right: 0; }

@@ -1,0 +1,81 @@
+{
+  "name": "inkulator",
+  "version": "0.1.0",
+  "description": "Write maths by hand on any whiteboard and get the answer in your own handwriting. Runs in the browser: no server, no API key, no dependencies.",
+  "keywords": [
+    "handwriting",
+    "math",
+    "maths",
+    "whiteboard",
+    "excalidraw",
+    "tldraw",
+    "canvas",
+    "ink",
+    "recognition",
+    "latex",
+    "calculator",
+    "offline"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": [
+    "./site/**",
+    "./extension/**"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./canvas": {
+      "types": "./dist/canvas.d.ts",
+      "default": "./dist/canvas.js"
+    },
+    "./excalidraw": {
+      "types": "./dist/excalidraw.d.ts",
+      "default": "./dist/excalidraw.js"
+    },
+    "./tldraw": {
+      "types": "./dist/tldraw.d.ts",
+      "default": "./dist/tldraw.js"
+    },
+    "./board": {
+      "types": "./dist/board.d.ts",
+      "default": "./dist/board.js"
+    },
+    "./global": "./dist/inkulator.global.js"
+  },
+  "unpkg": "./dist/inkulator.global.js",
+  "jsdelivr": "./dist/inkulator.global.js",
+  "files": [
+    "dist",
+    "NOTICE.md"
+  ],
+  "scripts": {
+    "build": "node build.js",
+    "test": "node --test test/*.test.js",
+    "prepublishOnly": "npm run build && npm test",
+    "site": "LOCAL=1 node site/build.js && python3 -m http.server 4190 --bind 127.0.0.1 --directory site/out",
+    "site:public": "node site/build.js",
+    "extension": "node extension/build.js",
+    "paper": "node paper/build.js"
+  },
+  "devDependencies": {
+    "@excalidraw/excalidraw": "0.18.1",
+    "@fontsource-variable/shantell-sans": "6.0.2",
+    "@fontsource/stix-two-math": "6.0.0",
+    "@tailwindcss/cli": "4.3.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "class-variance-authority": "0.7.1",
+    "cn": "0.5.2",
+    "esbuild": "0.28.2",
+    "lucide-react": "1.97.0",
+    "radix-ui": "1.10.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tailwindcss": "4.3.5"
+  }
+}

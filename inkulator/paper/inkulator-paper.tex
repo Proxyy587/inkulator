@@ -1,0 +1,230 @@
+\documentclass[10pt,twocolumn]{article}
+\usepackage[utf8]{inputenc}\usepackage[T1]{fontenc}\usepackage{newtxtext,newtxmath}\usepackage[protrusion=true,expansion=false]{microtype}\usepackage[a4paper,margin=19mm,columnsep=7mm]{geometry}\usepackage{booktabs,tikz,enumitem}\usepackage[hidelinks]{hyperref}
+\setlist[itemize]{leftmargin=1.2em,itemsep=2pt,topsep=4pt}\frenchspacing\emergencystretch=1.5em
+\title{\bfseries Inkulator: Reading, Solving and Answering Handwritten Mathematics on the Device, in the Writer's Own Hand}
+\author{Abhijit Bhattacharjee}
+\date{\small Sample paper, draft of 30 December 2026. Not peer reviewed.}
+\begin{document}
+\maketitle
+\begin{abstract}
+Handwritten maths tools usually depend on a large recognition model, a server or a closed platform. We present Inkulator, a small open system that adds a full loop to existing whiteboards: it reads online handwriting, recovers the structure, solves the mathematics, and writes the answer back as pen strokes built from the writer's own symbols. The recogniser is a two-layer network with 215,646 parameters. Everything after it is explicit rules. The whole engine is about 260 KB compressed, has no run-time dependencies and never contacts a server. On writers held out of training, 95.2\% of 7,610 isolated symbols are named correctly. On expressions composed from held-out writers' symbols, 79.8\% to 89.3\% are recovered with every symbol and relation correct, at 6 to 29 ms per expression on a laptop. A step that prefers readings that make sense as mathematics accounts for 11 points of accuracy on calculus. We also describe an adapter interface that carries the same engine to Excalidraw, tldraw and a plain canvas. We report no user study, and our expressions are composed rather than collected. Both are the main limits of this work.
+\end{abstract}
+
+\section{Introduction}
+
+Writing is still the easiest way to do mathematics. It is two-dimensional, quick, and needs no special keyboard. Yet most digital whiteboards treat ink as a picture. A student can write 3\emph{x} + 5 = 20 on a shared board, but the board does not know that it is an equation.
+
+Commercial products such as MyScript Calculator and Apple's Math Notes close this gap inside their own applications. Research systems showed the idea much earlier: MathPad$^2$ let people sketch mathematics that then drove an animation~\cite{mathpad}. What is missing is a small, open component that a developer can add to a whiteboard they already have, without a server, a fee per call, or sending a student's work to a third party.
+
+We ask how far a deliberately small system can go. Our contributions are:
+
+\begin{itemize}
+\item An engine that runs in the browser and covers the full loop from strokes to structure, answer and graph, in about 260 KB compressed.
+\item A reading step that scores how odd a reading looks as mathematics, without ever looking at whether the writer's mathematics is right.
+\item Answers written as ink assembled from the writer's own recent symbols, so the page stays in one hand.
+\item An adapter interface that keeps timing, graphs, undo and stored handwriting in one shared part, shown on three whiteboards.
+\item An evaluation on held-out writers, including the parts that do not work well.
+\end{itemize}
+
+\section{Related work}
+
+\emph{Recognition.} The CROHME competitions set the common test for online handwritten mathematical expressions~\cite{crohme}. Current systems mostly use neural encoder--decoder models that output LaTeX directly. MathWriting adds 230,000 human and 400,000 synthetic expressions~\cite{mathwriting}. Thoma collected and studied the HWRT set of single symbols that we train on, with a best top-1 error below 17.5\% over a much larger set of symbols than ours~\cite{thoma}. Those figures are not comparable with ours, because the symbol sets and the splits differ.
+
+\emph{Interaction.} MathPad$^2$ joined handwritten mathematics with free-form diagrams~\cite{mathpad}. Later commercial tools brought the solving of handwritten expressions to a wide audience. They are closed applications. We aim at the component, not the application.
+
+\section{System}
+
+The engine is a pipeline of five parts. Only the first one learns from data. Figure~\ref{fig-answer} shows its output.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[ink/.style={line width=.75pt,line cap=round,line join=round,black!85},answer/.style={line width=.75pt,line cap=round,line join=round,blue!75!black}]
+\draw[ink] plot coordinates {(0.110,-0.276) (0.101,-0.276) (0.093,-0.272) (0.079,-0.253) (0.066,-0.241) (0.061,-0.227) (0.056,-0.218) (0.061,-0.209) (0.061,-0.192) (0.075,-0.166) (0.088,-0.143) (0.101,-0.131) (0.114,-0.127) (0.131,-0.122) (0.154,-0.113) (0.180,-0.104) (0.198,-0.104) (0.211,-0.104) (0.224,-0.104) (0.238,-0.104) (0.250,-0.104) (0.264,-0.108) (0.273,-0.117) (0.282,-0.122) (0.290,-0.134) (0.313,-0.148) (0.325,-0.166) (0.339,-0.174) (0.348,-0.188) (0.352,-0.201) (0.365,-0.223) (0.374,-0.241) (0.388,-0.262) (0.392,-0.284) (0.395,-0.293) (0.400,-0.316) (0.404,-0.333) (0.413,-0.351) (0.413,-0.363) (0.413,-0.372) (0.404,-0.386) (0.395,-0.398) (0.374,-0.412) (0.352,-0.426) (0.339,-0.433) (0.325,-0.442) (0.308,-0.447) (0.294,-0.452) (0.273,-0.461) (0.255,-0.461) (0.238,-0.465) (0.224,-0.465) (0.215,-0.465) (0.206,-0.465) (0.206,-0.461) (0.215,-0.461) (0.224,-0.461) (0.233,-0.461) (0.243,-0.452) (0.250,-0.452) (0.259,-0.456) (0.269,-0.461) (0.285,-0.465) (0.304,-0.470) (0.334,-0.487) (0.348,-0.500) (0.360,-0.508) (0.365,-0.513) (0.369,-0.517) (0.378,-0.531) (0.392,-0.535) (0.404,-0.545) (0.409,-0.552) (0.413,-0.557) (0.413,-0.571) (0.418,-0.583) (0.423,-0.606) (0.427,-0.632) (0.427,-0.645) (0.427,-0.658) (0.427,-0.676) (0.427,-0.697) (0.427,-0.711) (0.427,-0.725) (0.427,-0.737) (0.427,-0.746) (0.427,-0.755) (0.423,-0.764) (0.423,-0.777) (0.418,-0.790) (0.404,-0.790) (0.388,-0.790) (0.378,-0.804) (0.365,-0.809) (0.352,-0.821) (0.343,-0.825) (0.334,-0.830) (0.320,-0.830) (0.313,-0.830) (0.290,-0.830) (0.273,-0.839) (0.259,-0.844) (0.246,-0.844) (0.229,-0.844) (0.215,-0.844) (0.198,-0.844) (0.175,-0.839) (0.163,-0.839) (0.150,-0.830) (0.136,-0.830) (0.128,-0.825) (0.110,-0.825) (0.096,-0.816) (0.079,-0.812) (0.056,-0.809) (0.035,-0.804) (0.018,-0.799) (0.005,-0.795) (0.005,-0.781) (0.000,-0.777) (0.014,-0.777) (0.021,-0.777) (0.031,-0.777) (0.056,-0.751)};
+\draw[ink] plot coordinates {(0.642,-0.395) (0.793,-0.535) (0.877,-0.626) (0.957,-0.703) (1.040,-0.789) (1.089,-0.844) (1.132,-0.879) (1.138,-0.897)};
+\draw[ink] plot coordinates {(1.083,-0.438) (0.932,-0.511) (0.859,-0.619) (0.775,-0.709) (0.702,-0.795) (0.648,-0.862) (0.630,-0.885) (0.624,-0.879)};
+\draw[ink] plot coordinates {(1.576,-0.314) (1.571,-0.328) (1.571,-0.365) (1.571,-0.426) (1.568,-0.500) (1.568,-0.580) (1.568,-0.645) (1.568,-0.699) (1.568,-0.766) (1.568,-0.806) (1.571,-0.838) (1.571,-0.853)};
+\draw[ink] plot coordinates {(1.286,-0.592) (1.304,-0.592) (1.349,-0.586) (1.474,-0.586) (1.562,-0.586) (1.626,-0.586) (1.660,-0.586) (1.707,-0.589) (1.758,-0.589) (1.796,-0.589)};
+\draw[ink] plot coordinates {(2.241,-0.084) (2.229,-0.163) (2.224,-0.265) (2.220,-0.354) (2.224,-0.394) (2.285,-0.412) (2.632,-0.535) (2.450,-0.703) (2.259,-0.831) (2.118,-0.894) (2.043,-0.880)};
+\draw[ink] plot coordinates {(2.211,-0.098) (2.322,-0.053) (2.485,-0.031) (2.632,-0.009) (2.684,0.000)};
+\draw[ink] plot coordinates {(2.926,-0.494) (2.986,-0.494) (3.066,-0.485) (3.150,-0.478) (3.236,-0.471) (3.294,-0.468)};
+\draw[ink] plot coordinates {(2.877,-0.697) (2.935,-0.688) (3.015,-0.683) (3.088,-0.673) (3.163,-0.664) (3.218,-0.656)};
+\draw[ink] plot coordinates {(3.527,-0.142) (3.660,-0.021) (3.690,-0.021) (3.718,-0.029) (3.730,-0.056) (3.753,-0.092) (3.758,-0.119) (3.758,-0.142) (3.745,-0.209) (3.680,-0.369) (3.562,-0.525) (3.538,-0.607) (3.523,-0.658) (3.500,-0.725) (3.485,-0.772) (3.452,-0.838) (3.437,-0.862) (3.430,-0.885) (3.425,-0.889) (3.437,-0.880) (3.570,-0.850) (3.718,-0.830) (3.745,-0.830) (3.758,-0.835) (3.800,-0.845) (3.828,-0.845) (3.832,-0.845)};
+\draw[ink] plot coordinates {(4.328,-0.162) (4.250,-0.116) (4.194,-0.116) (4.137,-0.151) (4.086,-0.229) (4.055,-0.357) (4.044,-0.513) (4.064,-0.656) (4.096,-0.775) (4.147,-0.862) (4.209,-0.914) (4.302,-0.925) (4.400,-0.862) (4.498,-0.760) (4.569,-0.636) (4.600,-0.522) (4.600,-0.424) (4.559,-0.337) (4.493,-0.244) (4.394,-0.162) (4.302,-0.105) (4.255,-0.095)};
+\draw[ink] plot coordinates {(0.000,-2.304) (0.018,-2.288) (0.038,-2.275) (0.056,-2.259) (0.076,-2.244) (0.095,-2.229) (0.107,-2.282) (0.130,-2.392) (0.153,-2.502) (0.175,-2.610) (0.198,-2.720) (0.209,-2.775) (0.244,-2.560) (0.278,-2.345) (0.313,-2.130) (0.346,-1.915) (0.381,-1.700) (0.456,-1.698) (0.609,-1.696) (0.760,-1.693) (0.912,-1.690) (1.063,-1.689) (1.140,-1.687) (1.329,-1.696) (1.516,-1.704) (1.706,-1.713) (1.893,-1.722) (2.082,-1.732) (2.082,-1.732)};
+\draw[ink] plot coordinates {(1.069,-1.977) (1.021,-2.053) (0.978,-2.101) (0.914,-2.192) (0.822,-2.284) (0.743,-2.337) (0.658,-2.385) (0.571,-2.427) (0.502,-2.472) (0.470,-2.487) (0.459,-2.504) (0.449,-2.514) (0.464,-2.514) (0.523,-2.504) (0.560,-2.504) (0.626,-2.504) (0.658,-2.504) (0.711,-2.504) (0.775,-2.504) (0.818,-2.504) (0.845,-2.508) (0.871,-2.508) (0.882,-2.508) (0.888,-2.508)};
+\draw[ink] plot coordinates {(1.054,-2.026) (1.042,-2.043) (0.999,-2.096) (0.967,-2.143) (0.946,-2.182) (0.920,-2.256) (0.892,-2.337) (0.867,-2.427) (0.850,-2.482) (0.828,-2.583) (0.812,-2.626) (0.807,-2.642) (0.801,-2.658) (0.801,-2.681) (0.796,-2.702) (0.790,-2.734) (0.796,-2.738)};
+\draw[ink] plot coordinates {(1.492,-2.203) (1.468,-2.203) (1.402,-2.156) (1.333,-2.066) (1.315,-2.018) (1.312,-1.991) (1.333,-1.942) (1.420,-1.892) (1.579,-1.873) (1.713,-1.913) (1.819,-2.006) (1.902,-2.096) (1.953,-2.159) (1.962,-2.180) (1.965,-2.212) (1.902,-2.395) (1.809,-2.581) (1.759,-2.656) (1.744,-2.668) (1.716,-2.687) (1.576,-2.722) (1.455,-2.725) (1.402,-2.725) (1.396,-2.722) (1.390,-2.722) (1.378,-2.722) (1.359,-2.722) (1.353,-2.722) (1.350,-2.719) (1.315,-2.714) (1.294,-2.714) (1.288,-2.714)};
+\draw[ink] plot coordinates {(1.465,-2.197) (1.507,-2.197) (1.582,-2.197) (1.645,-2.197) (1.669,-2.197) (1.678,-2.186) (1.698,-2.156) (1.741,-2.099) (1.785,-2.032) (1.812,-1.991) (1.819,-1.979) (1.822,-1.982) (1.822,-1.988)};
+\draw[ink] plot coordinates {(2.238,-2.423) (2.246,-2.424) (2.267,-2.429) (2.287,-2.432) (2.307,-2.435) (2.330,-2.436) (2.348,-2.436) (2.369,-2.436) (2.389,-2.436) (2.410,-2.436) (2.426,-2.436) (2.444,-2.436) (2.468,-2.438) (2.494,-2.438) (2.519,-2.441) (2.546,-2.441) (2.577,-2.443) (2.606,-2.443) (2.633,-2.444) (2.656,-2.444) (2.676,-2.444) (2.693,-2.447) (2.706,-2.447) (2.717,-2.449) (2.720,-2.450) (2.726,-2.450) (2.731,-2.450) (2.738,-2.450) (2.743,-2.450) (2.751,-2.450) (2.752,-2.450)};
+\draw[ink] plot coordinates {(2.475,-2.165) (2.475,-2.168) (2.475,-2.176) (2.476,-2.185) (2.476,-2.198) (2.476,-2.215) (2.479,-2.243) (2.479,-2.273) (2.479,-2.307) (2.479,-2.343) (2.476,-2.374) (2.475,-2.400) (2.475,-2.423) (2.475,-2.447) (2.475,-2.468) (2.475,-2.488) (2.475,-2.504) (2.475,-2.523) (2.475,-2.537) (2.475,-2.551) (2.475,-2.562) (2.473,-2.569) (2.473,-2.580) (2.473,-2.587) (2.473,-2.595) (2.473,-2.606) (2.473,-2.613) (2.470,-2.618) (2.470,-2.623) (2.468,-2.623)};
+\draw[ink] plot coordinates {(2.986,-1.814) (3.004,-1.814) (3.034,-1.808) (3.059,-1.802) (3.089,-1.802) (3.114,-1.796) (3.143,-1.796) (3.167,-1.802) (3.192,-1.814) (3.228,-1.832) (3.253,-1.851) (3.277,-1.875) (3.289,-1.905) (3.308,-1.942) (3.314,-1.979) (3.314,-2.015) (3.314,-2.052) (3.314,-2.095) (3.301,-2.137) (3.277,-2.205) (3.259,-2.272) (3.228,-2.339) (3.198,-2.406) (3.173,-2.473) (3.143,-2.540) (3.118,-2.589) (3.095,-2.636) (3.071,-2.673) (3.053,-2.697) (3.028,-2.709) (3.022,-2.728) (3.016,-2.734) (3.034,-2.734) (3.065,-2.728) (3.114,-2.716) (3.185,-2.697) (3.271,-2.679) (3.399,-2.673) (3.454,-2.673) (3.503,-2.673) (3.515,-2.673) (3.521,-2.673)};
+\draw[ink] plot coordinates {(3.579,-1.968) (3.584,-1.933) (3.591,-1.919) (3.602,-1.902) (3.611,-1.887) (3.620,-1.875) (3.632,-1.860) (3.643,-1.846) (3.657,-1.831) (3.671,-1.817) (3.681,-1.808) (3.695,-1.800) (3.709,-1.793) (3.718,-1.786) (3.732,-1.783) (3.742,-1.780) (3.751,-1.779) (3.762,-1.777) (3.770,-1.777) (3.777,-1.777) (3.785,-1.780) (3.788,-1.783) (3.790,-1.786) (3.794,-1.793) (3.794,-1.800) (3.794,-1.811) (3.790,-1.825) (3.782,-1.846) (3.774,-1.869) (3.767,-1.884) (3.762,-1.901) (3.750,-1.919) (3.739,-1.942) (3.729,-1.960) (3.724,-1.976) (3.716,-1.986) (3.709,-1.999) (3.701,-2.009) (3.695,-2.017) (3.690,-2.023) (3.689,-2.029) (3.686,-2.032) (3.683,-2.037) (3.681,-2.040) (3.687,-2.037) (3.690,-2.032) (3.698,-2.031) (3.709,-2.026) (3.716,-2.023) (3.726,-2.018) (3.736,-2.015) (3.750,-2.011) (3.762,-2.009) (3.777,-2.008) (3.788,-2.008) (3.803,-2.006) (3.817,-2.009) (3.828,-2.011) (3.842,-2.015) (3.854,-2.021) (3.864,-2.026) (3.872,-2.032) (3.880,-2.040) (3.889,-2.049) (3.896,-2.061) (3.903,-2.069) (3.907,-2.086) (3.909,-2.107) (3.909,-2.124) (3.904,-2.139) (3.899,-2.153) (3.893,-2.163) (3.887,-2.174) (3.881,-2.185) (3.874,-2.197) (3.861,-2.208) (3.851,-2.217) (3.842,-2.227) (3.831,-2.235) (3.816,-2.243) (3.797,-2.247) (3.780,-2.255) (3.762,-2.259) (3.744,-2.262) (3.727,-2.262) (3.704,-2.262) (3.689,-2.261) (3.674,-2.259) (3.658,-2.258) (3.645,-2.252) (3.632,-2.247) (3.620,-2.240) (3.607,-2.230) (3.597,-2.224)};
+\draw[ink] plot coordinates {(4.160,-2.320) (4.206,-2.327) (4.270,-2.327) (4.330,-2.328) (4.397,-2.334) (4.465,-2.340) (4.510,-2.339)};
+\draw[ink] plot coordinates {(4.119,-2.436) (4.162,-2.444) (4.221,-2.452) (4.279,-2.456) (4.340,-2.462) (4.395,-2.467) (4.435,-2.472)};
+\draw[ink] plot coordinates {(0.444,-3.611) (0.435,-3.611) (0.420,-3.605) (0.409,-3.605) (0.389,-3.605) (0.378,-3.605) (0.342,-3.620) (0.302,-3.626) (0.291,-3.631) (0.287,-3.636) (0.281,-3.651) (0.276,-3.672) (0.265,-3.703) (0.261,-3.733) (0.256,-3.768) (0.256,-3.794) (0.256,-3.825) (0.256,-3.855) (0.256,-3.896) (0.256,-3.938) (0.256,-3.983) (0.265,-4.020) (0.281,-4.055) (0.291,-4.092) (0.311,-4.127) (0.322,-4.162) (0.337,-4.188) (0.352,-4.218) (0.359,-4.249) (0.383,-4.296) (0.394,-4.327) (0.409,-4.372) (0.413,-4.403) (0.420,-4.444) (0.420,-4.475) (0.424,-4.505) (0.424,-4.540) (0.424,-4.571) (0.424,-4.618) (0.420,-4.653) (0.409,-4.690) (0.398,-4.725) (0.389,-4.755) (0.383,-4.771) (0.368,-4.801) (0.352,-4.838) (0.326,-4.884) (0.311,-4.914) (0.291,-4.955) (0.272,-4.981) (0.256,-5.006) (0.235,-5.031) (0.220,-5.047) (0.215,-5.051) (0.200,-5.057) (0.159,-5.067) (0.117,-5.083) (0.087,-5.093) (0.067,-5.103) (0.056,-5.103) (0.031,-5.103) (0.011,-5.083) (0.000,-5.077)};
+\draw[ink] plot coordinates {(0.801,-4.856) (0.781,-4.856) (0.732,-4.833) (0.687,-4.806) (0.648,-4.806) (0.609,-4.806) (0.583,-4.806) (0.548,-4.806) (0.507,-4.829) (0.441,-4.897) (0.415,-4.943) (0.403,-4.996) (0.403,-5.039) (0.403,-5.077) (0.403,-5.112) (0.441,-5.138) (0.479,-5.154) (0.540,-5.176) (0.606,-5.176) (0.659,-5.176) (0.697,-5.176) (0.720,-5.176) (0.740,-5.158) (0.751,-5.135) (0.766,-5.097) (0.773,-5.050) (0.778,-4.978) (0.778,-4.940) (0.778,-4.920) (0.778,-4.902) (0.778,-4.882) (0.778,-4.844) (0.751,-4.806) (0.725,-4.780) (0.697,-4.757) (0.667,-4.752) (0.648,-4.752)};
+\draw[ink] plot coordinates {(0.581,-3.555) (0.642,-3.544) (0.679,-3.538) (0.697,-3.538) (0.716,-3.544) (0.734,-3.544) (0.752,-3.549) (0.770,-3.555) (0.781,-3.570) (0.792,-3.582) (0.799,-3.597) (0.806,-3.614) (0.799,-3.636) (0.792,-3.658) (0.781,-3.674) (0.773,-3.684) (0.755,-3.701) (0.726,-3.718) (0.708,-3.729) (0.650,-3.739) (0.632,-3.745) (0.613,-3.745) (0.600,-3.739) (0.581,-3.735) (0.574,-3.723) (0.574,-3.712) (0.584,-3.697) (0.603,-3.684) (0.621,-3.680) (0.639,-3.674) (0.661,-3.669) (0.683,-3.669) (0.708,-3.669) (0.726,-3.669) (0.748,-3.669) (0.770,-3.674) (0.789,-3.680) (0.802,-3.690) (0.818,-3.701) (0.824,-3.718) (0.831,-3.729) (0.839,-3.745) (0.839,-3.761) (0.839,-3.777) (0.839,-3.800) (0.831,-3.816) (0.821,-3.832) (0.810,-3.849) (0.792,-3.864) (0.773,-3.877) (0.755,-3.887) (0.737,-3.898) (0.716,-3.903) (0.690,-3.909) (0.668,-3.915) (0.647,-3.915) (0.621,-3.915) (0.603,-3.909) (0.574,-3.898) (0.555,-3.887) (0.548,-3.877)};
+\draw[ink] plot coordinates {(1.234,-4.481) (1.288,-4.534) (1.381,-4.650) (1.474,-4.758) (1.521,-4.821) (1.544,-4.859) (1.552,-4.874)};
+\draw[ink] plot coordinates {(1.567,-4.426) (1.544,-4.456) (1.458,-4.542) (1.343,-4.665) (1.219,-4.813) (1.172,-4.882) (1.126,-4.937) (1.103,-4.960) (1.095,-4.975) (1.079,-4.999) (1.071,-5.022) (1.063,-5.022)};
+\draw[ink] plot coordinates {(1.735,-4.154) (1.758,-4.127) (1.959,-4.054) (1.979,-4.080) (1.983,-4.119) (1.963,-4.186) (1.924,-4.266) (1.872,-4.351) (1.806,-4.433) (1.744,-4.505) (1.695,-4.557) (1.660,-4.595) (1.643,-4.609) (1.640,-4.620) (1.637,-4.624) (1.655,-4.627) (1.722,-4.627) (1.822,-4.617) (1.928,-4.607) (2.014,-4.607) (2.061,-4.607) (2.076,-4.609) (2.078,-4.609)};
+\draw[ink] plot coordinates {(2.742,-4.597) (2.565,-4.577) (2.412,-4.635) (2.362,-4.671) (2.336,-4.710) (2.298,-4.748) (2.272,-4.824) (2.272,-4.862) (2.272,-4.900) (2.272,-4.938) (2.298,-4.958) (2.324,-4.977) (2.386,-4.977) (2.462,-4.977) (2.500,-4.938) (2.551,-4.920) (2.589,-4.882) (2.615,-4.824) (2.665,-4.768) (2.716,-4.691) (2.754,-4.615) (2.792,-4.501) (2.792,-4.424) (2.818,-4.348) (2.818,-4.292) (2.792,-4.253) (2.767,-4.235) (2.767,-4.235) (2.767,-4.292) (2.742,-4.348) (2.742,-4.424) (2.742,-4.520) (2.742,-4.615) (2.767,-4.710) (2.792,-4.806) (2.792,-4.882) (2.830,-4.938) (2.894,-4.996) (2.944,-4.996)};
+\draw[ink] plot coordinates {(3.233,-4.580) (3.253,-4.572) (3.266,-4.572) (3.292,-4.586) (3.326,-4.620) (3.387,-4.720) (3.420,-4.793) (3.446,-4.853) (3.488,-4.908) (3.500,-4.914) (3.521,-4.928) (3.533,-4.934) (3.587,-4.940) (3.620,-4.940) (3.701,-4.928) (3.741,-4.894) (3.748,-4.880)};
+\draw[ink] plot coordinates {(3.567,-4.633) (3.488,-4.687) (3.427,-4.740) (3.233,-4.874) (3.092,-4.974) (3.073,-4.987)};
+\draw[answer] plot coordinates {(5.475,-0.317) (5.569,-0.384) (5.642,-0.470) (5.720,-0.554) (5.799,-0.635) (5.880,-0.716) (5.959,-0.798) (6.032,-0.880)};
+\draw[answer] plot coordinates {(5.971,-0.366) (5.860,-0.397) (5.784,-0.476) (5.718,-0.571) (5.640,-0.654) (5.564,-0.741) (5.491,-0.830) (5.456,-0.860)};
+\draw[answer] plot coordinates {(6.319,-0.459) (6.401,-0.458) (6.484,-0.449) (6.566,-0.441) (6.649,-0.436) (6.731,-0.430)};
+\draw[answer] plot coordinates {(6.264,-0.685) (6.340,-0.676) (6.417,-0.671) (6.493,-0.659) (6.569,-0.650) (6.646,-0.639)};
+\draw[answer] plot coordinates {(7.160,-0.078) (7.146,-0.233) (7.144,-0.386) (7.296,-0.418) (7.451,-0.439) (7.590,-0.468) (7.489,-0.586) (7.373,-0.690) (7.245,-0.780) (7.111,-0.859) (6.963,-0.870)};
+\draw[answer] plot coordinates {(7.131,-0.092) (7.241,-0.049) (7.361,-0.031) (7.482,-0.015) (7.601,0.005)};
+\draw[answer] plot coordinates {(4.790,-1.826) (4.792,-1.950) (4.792,-2.131) (4.793,-2.336) (4.795,-2.534) (4.795,-2.690) (4.795,-2.743)};
+\draw[answer] plot coordinates {(5.158,-1.875) (5.143,-2.043) (5.141,-2.209) (5.306,-2.244) (5.474,-2.267) (5.625,-2.299) (5.515,-2.426) (5.388,-2.539) (5.250,-2.636) (5.105,-2.723) (4.943,-2.735)};
+\draw[answer] plot coordinates {(5.125,-1.889) (5.245,-1.841) (5.376,-1.822) (5.506,-1.806) (5.636,-1.783)};
+\draw[answer] plot coordinates {(4.029,-4.618) (4.099,-4.617) (4.170,-4.609) (4.240,-4.601) (4.310,-4.598) (4.380,-4.592)};
+\draw[answer] plot coordinates {(3.983,-4.810) (4.047,-4.803) (4.113,-4.798) (4.177,-4.789) (4.243,-4.781) (4.307,-4.772)};
+\draw[answer] plot coordinates {(4.774,-4.504) (4.687,-4.456) (4.626,-4.375) (4.613,-4.278) (4.696,-4.220) (4.795,-4.199) (4.897,-4.197) (4.989,-4.240) (5.065,-4.307) (5.138,-4.380) (5.201,-4.459) (5.202,-4.559) (5.167,-4.655) (5.125,-4.748) (5.079,-4.839) (5.024,-4.925) (4.935,-4.975) (4.833,-4.987) (4.731,-4.990) (4.633,-4.984) (4.583,-4.980)};
+\draw[answer] plot coordinates {(4.748,-4.498) (4.787,-4.498) (4.826,-4.498) (4.865,-4.498) (4.905,-4.498) (4.943,-4.494) (4.964,-4.462) (4.987,-4.430) (5.010,-4.400) (5.031,-4.366) (5.053,-4.334) (5.076,-4.302) (5.080,-4.302)};
+\end{tikzpicture}
+\caption{Input in black, composed from symbols of HWRT writers. Output in blue. The answer reuses symbols from the same page where it can, and drawn shapes where it cannot.}
+\label{fig-answer}
+\end{figure}
+
+\subsection{Reading}
+
+Strokes that are close in space are combined into candidate groups. Each group becomes a vector of 326 values describing the direction and place of the ink. A network with one hidden layer of 512 units scores 93 symbols and one reject class, which lets wrong groupings lose. Weights are stored as 8-bit integers. A search keeps the ten best ways to divide the page. Strokes that touch or cross are encouraged to stay together, with a strength learned from training writers.
+
+\subsection{Sense}
+
+For each of the ten candidates, doubtful symbols are tried both ways and the arranger builds the structure. A penalty then counts things that look odd: a limit with nothing beneath it, an integral with no differential, a line ending in an operator. The least odd candidate wins, with the recogniser's score as the base. The penalty never evaluates the mathematics. If a student writes 7 $-$ 3 = 5, the system must read 7 $-$ 3 = 5.
+
+\subsection{Structure}
+
+The arranger finds shapes that contain others, such as fraction bars, roots and tall brackets, and folds them from the inside out. Remaining symbols are placed relative to the writing line. The result is a tree, which is printed as LaTeX, MathML or plain text. There is no learned component here. This makes failures explainable, at the price of hand-written rules for each notation.
+
+\subsection{Solving}
+
+The solver covers exact arithmetic, equations and linear systems, inequalities, trigonometry, derivatives, integrals, limits, sums, absolute values and matrices. Solutions are substituted back, and integrals and limits are compared with a numerical estimate. If a check fails, the system says that it cannot solve the line.
+
+\subsection{Writing back}
+
+The system keeps the six most recent confident examples of each symbol. An answer is laid out from these, scaled to the size of the line, and placed in free space near it. Missing symbols are derived from similar ones, such as $\leq$ from $<$, or taken from a small drawn font.
+
+\subsection{Whiteboard adapters}
+
+A whiteboard supplies an object with nine required functions that list its ink, report its view, and add or remove shapes. A shared layer decides when to read, matches old answers to new ones, keeps graphs in place, and ensures that erasing a line erases its answer. We built adapters for Excalidraw, tldraw and a plain canvas. A browser extension uses the first two on the public sites and lays the third over any other page.
+
+\section{Evaluation}
+
+\subsection{Data and protocol}
+
+We use 62,916 recordings from HWRT that match our symbol set. Of these, 7,610 come from 366 identified writers. The other 55,306 are anonymous and are used for training only. The identified writers are divided into four groups, and each group is read by a model trained without it. Because the anonymous recordings carry no writer, we cannot rule out that a test writer also contributed some of them.
+
+HWRT has no whole expressions. We therefore compose them: a layout program places real symbols from held-out writers with random size, slant and spacing, while fraction bars, root signs, equals signs and parentheses are partly drawn by the program. Each expression set has 14 to 16 templates written by the author, each rendered 100 times from two held-out groups of writers. An expression counts as correct only if its LaTeX matches exactly.
+
+\subsection{Symbols}
+
+\begin{table}[t]
+\centering\small
+\caption{Isolated symbols from writers held out of training (366 writers).}
+\label{tab-symbols}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Class & Samples & Top 1 (\%) & Top 3 (\%) \\
+\midrule
+Digits & 1,300 & 95.5 & 98.9 \\
+Maths signs & 3,377 & 97.6 & 99.7 \\
+Greek letters & 1,457 & 96.0 & 99.5 \\
+Latin letters & 1,476 & 88.8 & 97.8 \\
+All & 7,610 & 95.2 & 99.2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab-symbols} gives the results. The weakest symbols are \emph{g} (35.7\%) and \emph{q} (36.2\%), which are mostly read as 9. This is partly by choice: digits are given more weight in training, because a wrong digit is common and costly in school mathematics.
+
+\subsection{Whole expressions}
+
+\begin{table}[t]
+\centering\small
+\caption{Composed expressions read with every symbol and relation correct.}
+\label{tab-lines}
+\begin{tabular}{@{}lr@{}}
+\toprule
+Set & Correct (\%) \\
+\midrule
+Powers, fractions, roots (first set) & 85.9 \\
+Powers, fractions, roots (second set) & 89.3 \\
+Calculus (first set) & 79.9 \\
+Calculus (second set) & 79.8 \\
+Absolute values & 91.9 \\
+Capital letters (two sets) & 86.9 / 86.4 \\
+Matrices & 79.5 \\
+Two lines close together & 84.0 \\
+Two lines, fast joined-up shapes & 72.3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Results are in Table~\ref{tab-lines}. Given the correct symbols, the arranger alone recovers 99.5\% of the development expressions, so most remaining errors come from the recogniser. The first four sets were each used at least once to choose training settings, and the later rows were inspected while errors were being fixed. All should be read as slightly optimistic. Retraining moves each value by one or two points.
+
+\subsection{Slanted lines}
+
+People often write uphill or downhill on a whiteboard. Before this was handled, a line turned by 25° was almost never read: 4.7\% on powers, fractions and roots, and 2.7\% on calculus. The reader now estimates a few likely angles from straight strokes and from the way the symbols climb, turns the ink level, and keeps the turned reading only if it scores clearly better. This raises the two values to 76.1\% and 78.0\%. Level lines change little, from 89.4\% to 88.9\% and stay at 81.3\%. These runs use 24 renderings per template, so they are less precise than Table~\ref{tab-lines}, and the setting was chosen on the same lines.
+
+\subsection{What each part adds}
+
+\begin{table}[t]
+\centering\small
+\caption{Expressions correct (\%) with parts of the reader switched off.}
+\label{tab-ablation}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Reader & Calculus & Powers etc. \\
+\midrule
+Everything on & 79.9 & 85.9 \\
+No touch clues & 77.9 & -- \\
+Only one grouping kept & 76.2 & -- \\
+No sense step & 68.9 & 78.1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The sense step matters most (Table~\ref{tab-ablation}). Without it, accuracy falls from 79.9\% to 68.9\% on calculus and from 85.9\% to 78.1\% on powers, fractions and roots. Keeping ten groupings instead of one adds 3.7 points on calculus, and touch clues add 2.0. A dash means that we did not run that combination.
+
+\subsection{Learning a writer}
+
+A person can correct a symbol, and the system then compares new ink with that example. For 47 writers with enough data, two examples per symbol raised accuracy on their remaining 3,101 symbols from 97.3\% to 98.1\%. The starting value is higher than in Table~\ref{tab-symbols} because these writers and symbols are a subset.
+
+\subsection{Solver and writer}
+
+We generated 2,400 random problems of the supported types and checked the answers with SymPy~\cite{sympy}. The solver answered 2,396 correctly, gave no wrong answers, and refused four that divide by zero. A further 5,910 problems with absolute values and matrices were all correct. We chose the problem types, so this measures correctness inside the supported range and not coverage. When written answers were given back to the reader, it read 180 of 188 correctly with drawn shapes, and 164 of 188 with symbols from real writers.
+
+\subsection{Speed and size}
+
+Reading one level expression takes 6 ms on average for powers, fractions and roots, and 29 ms for calculus. Slanted lines take 27 ms and 111 ms, with a worst case of 618 ms (Apple M4, Node.js). We have not measured phones or low-cost laptops. The engine with its model is 447 KB, or 261 KB compressed.
+
+\section{Limits}
+
+\begin{itemize}
+\item \emph{Composed test expressions.} Real lines have joined strokes, drift and corrections that our layout program does not fully copy. A test on CROHME or on newly collected lines is needed before any comparison with other systems.
+\item \emph{No user study.} We do not know whether answers in one's own hand help, distract, or mislead people into trusting them.
+\item \emph{Errors stay visible but not prevented.} A 1 read as a 7 gives a right answer to the wrong question. The interface always shows what was read.
+\item \emph{Limited mathematics.} Complex numbers, eigenvalues and differential equations are not supported.
+\item \emph{Overlay on closed whiteboards.} On Figma or Miro, ink stays on a separate sheet and does not follow the canvas.
+\end{itemize}
+
+\section{Ethics and data}
+
+Ink is processed and stored only on the user's device. Learned handwriting can be erased by the user. Generated ink imitates a person's symbols, so the whiteboards write only answers to the mathematics on the page. The underlying function can draw any expression in its symbol set, which a developer could misuse; this deserves care in any application. The HWRT data is used under the Open Database License.
+
+\section{Conclusion}
+
+A small network, explicit rules and a preference for readings that make sense are enough for a useful handwritten maths loop that fits in a web page. The result is not state of the art in recognition, and we do not claim it is. Its value is that the whole loop is small, private and easy to place inside other people's whiteboards. The next steps are a test on collected expressions and a study with students.
+
+\begin{thebibliography}{9}
+\bibitem{mathpad} J. J. LaViola Jr. and R. C. Zeleznik. \emph{MathPad$^2$: A system for the creation and exploration of mathematical sketches.} ACM Transactions on Graphics 23(3), 432--440, 2004.
+\bibitem{crohme} M. Mahdavi, R. Zanibbi, H. Mouch\`ere, C. Viard-Gaudin and U. Garain. \emph{ICDAR 2019 CROHME + TFD: Competition on recognition of handwritten mathematical expressions and typeset formula detection.} Proc. ICDAR, 2019.
+\bibitem{mathwriting} P. Gervais, A. Fadeeva and A. Maksai. \emph{MathWriting: A dataset for handwritten mathematical expression recognition.} arXiv:2404.10690, 2024.
+\bibitem{thoma} M. Thoma. \emph{On-line recognition of handwritten mathematical symbols.} arXiv:1511.09030, 2015.
+\bibitem{sympy} A. Meurer et al. \emph{SymPy: Symbolic computing in Python.} PeerJ Computer Science 3:e103, 2017.
+\end{thebibliography}
+\end{document}

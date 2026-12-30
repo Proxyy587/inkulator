@@ -1,0 +1,65 @@
+# Inkulator
+
+Write maths by hand on a whiteboard. It reads it, solves it, draws graphs, and writes the answer back in your own handwriting.
+
+- Runs on the device. No server, no API key, no account, no tracking.
+- No dependencies. About 260 KB compressed, with the handwriting model inside.
+- Works with Excalidraw, tldraw, its own canvas whiteboard, or any board that can give you lists of points.
+
+```
+npm install inkulator
+```
+
+## A finished whiteboard
+
+```js
+import { createBoard } from 'inkulator/canvas';
+const board = createBoard(document.querySelector('#board'));   // the element needs a height
+```
+
+## Excalidraw
+
+```jsx
+import { attachMaths } from 'inkulator/excalidraw';
+<Excalidraw excalidrawAPI={api => { attachMaths(api); }} />
+```
+
+## tldraw
+
+```jsx
+import { attachMaths } from 'inkulator/tldraw';
+<Tldraw onMount={editor => { const maths = attachMaths(editor); return () => maths.stop(); }} />
+```
+
+tldraw is not included and needs its own licence key on a public site.
+
+## Only the engine
+
+```js
+import { createReader, solve } from 'inkulator';
+const { lines } = createReader().understand(strokes);   // [[[x, y], [x, y], ...], ...]
+solve(lines)[0].answers[0].text;                         // 'x=5'
+```
+
+## Any other whiteboard
+
+Give `attach` from `inkulator/board` an object with nine small functions. The types in `dist/board.d.ts` describe each one, and `src/canvas.js` is a full example.
+
+## How often is it right?
+
+On people it had never seen: 95.2% of single symbols, 86 to 89% of whole lines with powers and fractions, and 76 to 80% of whole calculus lines. Test lines were put together from real people's symbols, so real pages may differ. Always show the person what was read.
+
+## What it can solve
+
+Arithmetic, equations and systems, inequalities, powers, roots and logs, trigonometry, imaginary numbers, factorials, sums and products (also endless ones), limits, derivatives, integrals, slope equations like y″ + y = 0, and matrices.
+
+- `x² − 6x + 13 = 0` gives `x = 3 ± 2i`.
+- `1 + 2 + 3 + …` gives `∞, −1/12 (R)`. The ordinary sum grows without end. (R) marks Ramanujan's value, which is a different kind of sum.
+
+Point at a graph to follow the curve, look around inside it or zoom. Letters without a value, like a in y = ax², get a slider.
+
+It does not do eigenvalues, partial differential equations or proofs. When it finds no answer it says so.
+
+## Credit
+
+MIT licence. The model was trained partly on the HWRT database (ODbL 1.0). See NOTICE.md.

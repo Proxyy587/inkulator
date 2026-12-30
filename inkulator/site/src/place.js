@@ -1,0 +1,3 @@
+import samples from './samples.json';
+/** Finds a clear spot for an example: under everything that is already on the board, inside the view if it can. Boxes in board units. */
+export function place(k, boxes, view, scale = 1) { const s = samples[k], w = Math.max(...s.strokes.flat().map(p => p[0])) * scale, h = s.h * scale, left = view.x + Math.min(90, view.w * .08), top = view.y + Math.min(80, view.h * .12); let y = top; for (const b of [...boxes].sort((a, b) => a.y - b.y)) if (b.x < left + w * 2.2 && b.x + b.w > left && b.y < y + h + 26 && b.y + b.h > y - 26) y = b.y + b.h + 44; return { strokes: s.strokes.map(q => q.map(p => [p[0] * scale + left, p[1] * scale + y])), bottom: y + h }; }

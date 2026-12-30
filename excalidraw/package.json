@@ -1,0 +1,33 @@
+{
+  "name": "math-ink-excalidraw",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Handwritten maths inside Excalidraw: write a sum, get the answer in your own handwriting. Offline.",
+  "type": "module",
+  "main": "src/index.js",
+  "types": "src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    }
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "build": "node demo/build.js",
+    "demo": "node demo/build.js && python3 -m http.server 4180 --bind 127.0.0.1 --directory demo/out"
+  },
+  "dependencies": {
+    "math-ink-board": "file:../board",
+    "math-ink-reader": "file:../reader"
+  },
+  "devDependencies": {
+    "@excalidraw/excalidraw": "0.18.1",
+    "esbuild": "0.28.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

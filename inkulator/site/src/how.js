@@ -1,0 +1,6 @@
+import { onTheme, colors, dark } from './theme.js'; import { createBoard } from 'inkulator/canvas'; import { createReader } from 'inkulator';
+// Draw one symbol, see what the model thinks.
+const reader = createReader(), out = document.querySelector('.guess'), pad = createBoard(document.querySelector('.pad'), { ...colors(dark()), toolbar: false, panel: false, wheel: false, on: false, storage: null, width: 5, background: 'none' }); const rows = [...Array(4)].map(() => { const d = document.createElement('div'); d.innerHTML = '<b></b><span><i></i></span><em></em>'; return d; });
+const show = () => { document.querySelector('#again').disabled = !pad.ink.length; if (!pad.ink.length) { out.textContent = 'Draw one symbol in the box: a digit, a letter, +, ∫, √ or π.'; return; } if (!rows[0].isConnected) out.replaceChildren(...rows); reader.classify(pad.ink.map(s => s.points)).slice(0, 4).forEach((g, i) => { const [a, b, c] = rows[i].children; a.textContent = g.label; b.firstChild.style.transform = `scaleX(${g.confidence})`; c.textContent = g.confidence > .995 ? '99%+' : g.confidence < .01 ? '<1%' : Math.round(g.confidence * 100) + '%'; }); };
+pad.onChange(show); show(); document.querySelector('#again').onclick = () => pad.clear();
+onTheme(d => pad.setColors(colors(d)));

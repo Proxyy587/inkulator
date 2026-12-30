@@ -1,0 +1,55 @@
+{
+  "manifest_version": 3,
+  "name": "Inkulator: handwritten maths for Excalidraw and tldraw",
+  "version": "0.1.0",
+  "description": "Write maths by hand on Excalidraw or tldraw and get the answer in your own handwriting. Works on your computer, with no account.",
+  "minimum_chrome_version": "111",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png"
+    }
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+M"
+      }
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://excalidraw.com/*",
+        "https://www.tldraw.com/*",
+        "https://tldraw.com/*"
+      ],
+      "js": [
+        "boards.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    }
+  ],
+  "short_name": "Inkulator",
+  "host_permissions": [
+    "https://excalidraw.com/*",
+    "https://www.tldraw.com/*",
+    "https://tldraw.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  }
+}

@@ -1,0 +1,19 @@
+node_modules/
+.DS_Store
+*.log
+*.aux
+
+# Handwriting data: download it yourself, see reader/README.md
+datasets/
+reader/train/data/
+
+# Made by the build
+excalidraw/demo/out/
+tldraw/demo/out/
+inkulator/dist/
+inkulator/site/out/
+inkulator/site/public/
+inkulator/extension/out/
+inkulator/extension/*.zip
+inkulator/python/dist/
+inkulator/python/src/inkulator/board.js

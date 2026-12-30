@@ -1,0 +1,13 @@
+{
+  "name": "math-ink-board",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The part that every whiteboard plug-in shares: reads the ink, decides which answers to write, change or take away.",
+  "type": "module",
+  "main": "src/index.js",
+  "types": "src/index.d.ts",
+  "exports": { ".": { "types": "./src/index.d.ts", "default": "./src/index.js" } },
+  "files": ["src"],
+  "scripts": { "test": "node --test" },
+  "dependencies": { "math-ink-reader": "file:../reader" }
+}

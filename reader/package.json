@@ -1,0 +1,16 @@
+{
+  "name": "math-ink-reader",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Reads handwritten maths, solves it, graphs it and writes the answer in the person's own handwriting. Offline, no dependencies.",
+  "type": "module",
+  "main": "src/index.js",
+  "types": "src/index.d.ts",
+  "exports": { ".": { "types": "./src/index.d.ts", "default": "./src/index.js" } },
+  "files": ["src"],
+  "scripts": {
+    "test": "node --test",
+    "train": "node train/gaps.js && bash train/lessons.sh",
+    "demo": "python3 -m http.server 4173 --bind 127.0.0.1"
+  }
+}

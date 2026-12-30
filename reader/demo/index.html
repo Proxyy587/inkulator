@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Maths ink reader</title>
+<style>
+:root{--bg:#fbf7ee;--ink:#1f2a44;--grey:#6f7585;--line:#ddd5c2;--acc:#d9480f;--card:#fff}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:15px/1.4 "Avenir Next",system-ui,sans-serif}
+header{display:flex;gap:10px;align-items:center;padding:12px 18px;flex-wrap:wrap}h1{font-size:17px;margin:0 auto 0 0;font-weight:650}
+button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 13px;cursor:pointer}
+button:hover{border-color:var(--ink)}button:focus-visible{outline:3px solid #2563eb66}button:disabled{opacity:.4;cursor:default}
+main{flex:1;position:relative;min-height:0;margin:0 18px;border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#hint{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:var(--grey);pointer-events:none;font-size:18px}
+footer{padding:12px 18px 16px;display:flex;gap:16px;align-items:center;flex:none;height:min(230px,34vh)}
+#res{flex:1;min-width:0}#out{font-size:26px;max-height:calc(min(230px,34vh) - 45px);overflow:auto;display:flex;flex-wrap:wrap;gap:2px 44px;align-items:center}#out math{font-family:"STIX Two Math","Cambria Math","Noto Sans Math",math;display:block math;width:max-content;margin:2px 0;padding:2px 0}#out .line{display:flex;align-items:center;gap:0 10px;flex-wrap:wrap}#out .ans{display:flex;align-items:center;gap:0 8px;flex-wrap:wrap;color:#1864ab}.near,.or{font-size:16px;color:var(--grey)}.note{font-size:15px;color:var(--grey);flex-basis:auto}.note.bad{color:#c2410c}#deg{accent-color:#1864ab}label.deg{display:flex;align-items:center;gap:6px;font-size:16px;white-space:nowrap}
+#tex{color:var(--grey);font:13px ui-monospace,Menlo,monospace;overflow-x:auto;white-space:nowrap}#mine{max-width:40%;color:var(--grey);font-size:14px;text-align:right}
+#pop{position:absolute;z-index:3;width:290px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;box-shadow:0 8px 30px #1f2a4426}
+#pop p{margin:0 0 8px}.row{display:flex;flex-wrap:wrap;gap:6px}.row button{min-width:40px;padding:5px 8px;font-size:17px}
+form{display:flex;gap:6px;margin-top:10px}input{font:inherit;flex:1;min-width:0;padding:6px 9px;border:1px solid var(--line);border-radius:8px}
+#sel{position:absolute;pointer-events:none;border:2px dashed var(--acc);border-radius:6px}
+#plot{position:absolute;background:#fffffff2;border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 10px #1f2a4418;user-select:none;-webkit-user-select:none}
+#bar{display:flex;align-items:center;gap:6px;height:38px;padding:0 6px 0 12px;cursor:grab;touch-action:none}#key{flex:1;min-width:0;display:flex;gap:14px;overflow:hidden;font-size:17px;white-space:nowrap}#bar button{padding:0;width:28px;height:28px;font-size:17px;line-height:1}
+#view{position:relative;display:block;width:100%;height:calc(100% - 38px);cursor:move;touch-action:none}#tip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;font-size:14px;padding:2px 8px;border-radius:6px;white-space:nowrap}
+#grow{position:absolute;right:0;bottom:0;width:20px;height:20px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,#0000 55%,#6f758599 55% 62%,#0000 62% 74%,#6f758599 74% 81%,#0000 81%)}#show{position:absolute;right:12px;bottom:12px}
+</style></head><body>
+<header><h1>Maths ink reader</h1><label class="deg"><input type="checkbox" id="deg">Degrees</label><button id="fix" aria-pressed="false">Fix or teach</button><button id="undo">Undo</button><button id="clear">Clear</button><button id="forget">Forget my handwriting</button></header>
+<main><canvas id="c" aria-label="Writing area"></canvas><div id="hint"><div>Write some maths here, like 3x + 5 = 20 or a limit, and it will answer in your handwriting<br><small>Wrong label? Press “Fix or teach”, then click it or drag around it.</small></div></div><div id="plot" hidden role="group" aria-label="Graph"><div id="bar"><div id="key"></div><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="fit" aria-label="Best view">⤢</button><button id="hide" aria-label="Hide graph">×</button></div><canvas id="view"></canvas><div id="tip" hidden></div><div id="grow"></div></div><button id="show" hidden>Show graph</button><div id="sel" hidden></div>
+<div id="pop" hidden role="dialog" aria-label="Fix symbol"><p id="ask"></p><div class="row" id="alts"></div><form id="f"><input id="lab" maxlength="6" placeholder="or type the symbol" aria-label="Symbol"><button>Teach</button></form></div></main>
+<footer><div id="res"><div id="out" aria-live="polite"></div><div id="tex"></div></div><div id="mine"></div></footer>
+<script type="module">
+import { createReader, toMathML, finalLabels, solve, createWriter, curves, sketch, bestView, describe, findRoom } from '../src/index.js';
+const $ = i => document.getElementById(i), KEY = 'math-ink-reader', HAND = 'math-ink-writer';
+let samples = {}; try { samples = JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch {}
+let hand = {}; try { hand = JSON.parse(localStorage.getItem(HAND)) ?? {}; } catch {}
+const writer = createWriter({ samples: hand }), reader = createReader({ samples }), c = $('c'), g = c.getContext('2d');
+let shapes = [], plot = null, view = null, pic = null, away = false, shapeKey = '', replies = [], born = new Map(), frame = 0, strokes = [], cur = null, symbols = [], fixing = false, drag = null, chosen = null, timer;
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(reader.exportSamples())); } catch {} };
+function paint() {
+  const d = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = w * d; c.height = h * d; }
+  g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h); g.lineCap = g.lineJoin = 'round';
+  for (const s of symbols) { const b = s.box, sure = s.confidence > .7; if (sure && !fixing) continue; g.strokeStyle = sure ? '#2b8a3e88' : '#d9480f'; g.lineWidth = 1.5; g.strokeRect(b.x - 8, b.y - 8, b.w + 16, b.h + 16);
+    g.fillStyle = sure ? '#2b8a3e' : '#d9480f'; g.font = '600 17px "Avenir Next",system-ui'; g.fillText(s.label + (sure ? '' : ' ?'), b.x - 7, b.y - 14); }
+  g.strokeStyle = g.fillStyle = '#1f2a44'; g.lineWidth = 4.5;
+  const pen = s => { g.beginPath();
+    g.moveTo(...s[0]); for (let i = 1; i < s.length - 1; i++) g.quadraticCurveTo(...s[i], (s[i][0] + s[i + 1][0]) / 2, (s[i][1] + s[i + 1][1]) / 2); g.lineTo(...s.at(-1)); g.stroke(); };
+  (cur ? [...strokes, cur] : strokes).forEach(s => { if (s.length < 3) { g.beginPath(); g.arc(...s[0], 3, 0, 7); g.fill(); } else pen(s); });
+  // Answers appear stroke by stroke, like someone writing.
+  g.strokeStyle = g.fillStyle = '#1971c2'; g.lineWidth = 4; let more = false; const now = performance.now(), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for (const r of replies) if (r) { let left = calm ? Infinity : Math.max(0, now - (born.get(r) ?? now)) * 1.6;
+    for (const s of r.strokes) { const n = Math.ceil(Math.min(s.length, left / 8)); left -= s.length * 8 + 60; if (n < s.length) more = true; if (n < 1) break; const part = s.slice(0, n); if (part.length < 3) { if (s.length < 3) { g.beginPath(); g.arc(...s[0], 2.6, 0, 7); g.fill(); } } else pen(part); } }
+  if (more && !frame) frame = requestAnimationFrame(() => { frame = 0; paint(); });
+}
+function update() {
+  const page = reader.understand(strokes), lines = page.lines; symbols = page.symbols; const final = new Map(lines.flatMap(l => finalLabels(l.tree)).map(f => [f.ids.join(), f.label])); for (const s of symbols) { const f = final.get(s.ids.join()); if (f && f !== s.label) { s.label = f; s.confidence = 1; } } const said = solve(lines, { degrees: $('deg').checked });
+  if (writer.learn(symbols, strokes)) try { localStorage.setItem(HAND, JSON.stringify(writer.exportSamples())); } catch {}
+  shapes = curves(lines, { degrees: $('deg').checked }); const key = lines.map((l, i) => shapes[i] ? l.text : '').join('|') + $('deg').checked, has = shapes.some(Boolean); if (key !== shapeKey) { shapeKey = key; view = null; if (has) away = false; }
+  const boxes = symbols.map(s => s.box), covers = p => boxes.some(b => b.x < p.x + p.w && b.x + b.w > p.x && b.y < p.y + p.h && b.y + b.h > p.y);
+  // The card opens on the right and steps aside for new ink, unless the person put it somewhere.
+  if (has && (!plot || (!plot.mine && covers(plot)))) { const size = { width: c.clientWidth, height: c.clientHeight }, first = lines[shapes.findIndex(Boolean)].box, room = findRoom(boxes, { ...size, near: plot ?? { x: size.width, y: first.y } });
+    plot = room ?? { x: Math.max(8, size.width - 330), y: Math.max(8, size.height - 250), w: Math.min(320, size.width - 16), h: Math.min(240, size.height - 16), mine: true }; if (!room) away = true; } if (!has) plot = null;
+  $('key').innerHTML = lines.map((l, i) => shapes[i] ? `<span style="color:${hue(i)}">${toMathML(l.tree)}</span>` : '').join(''); graph(); const told = pic ? describe(shapes, pic.points) : { lines: [] };
+  replies = writer.answers(page, said, { avoid: plot && !away ? [plot] : [], width: c.clientWidth - 12, height: c.clientHeight - 8 }); const old = born; born = new Map(replies.filter(Boolean).map(r => [r, old.get(r) ?? performance.now()]));
+  $('out').innerHTML = lines.map((l, i) => { const a = said[i], end = l.tree.items.at(-1)?.label === '=';
+    const each = (a?.kind === 'check' ? [] : a?.answers ?? []).map((z, k) => (end && k === 0 && z.about ? '<span class="or">≈</span>' : '') + z.mathml + (z.approx ? `<span class="near">≈ ${z.approx.replace('-', '−')}</span>` : '')), apart = ['solutions', 'range'].includes(a?.kind);
+    return `<div class="line">${toMathML(l.tree)}${each.length ? `<div class="ans">${apart ? '<span class="or">so</span>' : ''}${each.join(`<span class="or">${a.names ? 'and' : 'or'}</span>`)}</div>` : ''}${pic?.curves[i] && !pic.curves[i].strokes.length && !pic.curves[i].shade.length ? '<div class="note">Nothing to draw in this view.</div>' : ''}${told.lines[i] ? `<div class="note"><b style="color:${hue(i)}">●</b> ${told.lines[i]}</div>` : ''}${a?.note ? `<div class="note${a.right === false || a.kind === 'unsolved' ? ' bad' : ''}">${a.note}</div>` : ''}</div>`; }).join('') + (told.meeting ? `<div class="note">${told.meeting}</div>` : ''); $('tex').textContent = lines.map(l => l.latex).join('   ;   ');
+  $('hint').hidden = !!strokes.length; $('undo').disabled = $('clear').disabled = !strokes.length;
+  const m = Object.entries(reader.exportSamples()), n = m.reduce((a, e) => a + e[1].length, 0);
+  const own = writer.known; $('mine').textContent = (own.length ? `Writes these like you: ${own.join(' ')}` : 'Writes in its own hand until it has seen yours') + (n ? `. You taught it: ${m.map(e => e[0]).join(' ')}` : '') + (own.length || n ? '. Saved only on this computer.' : ''); $('forget').disabled = !n && !own.length; paint();
+}
+const COLOR = ['#1971c2', '#e8590c', '#2f9e44', '#9c36b5', '#c2255c'];
+const hue = i => COLOR[shapes.slice(0, i).filter(Boolean).length % COLOR.length];
+/** Draws the graph card. */
+function graph() {
+  const on = !!plot && !away; $('plot').hidden = !on; $('show').hidden = !(plot && away); $('tip').hidden = true; if (!on) { pic = null; return; }
+  Object.assign($('plot').style, { left: plot.x + 'px', top: plot.y + 'px', width: plot.w + 'px', height: plot.h + 'px' });
+  const v = $('view'), k = v.getContext('2d'), d = devicePixelRatio || 1, w = v.clientWidth, h = v.clientHeight, degrees = $('deg').checked; view ??= bestView(shapes, { aspect: w / h, degrees });
+  v.width = w * d; v.height = h * d; k.setTransform(d, 0, 0, d, 0, 0); k.lineCap = k.lineJoin = 'round'; pic = sketch(shapes, { w, h, view, degrees, writer, size: 12 });
+  const ink = (list, color, width, dash = []) => { k.strokeStyle = k.fillStyle = color; k.lineWidth = width; k.setLineDash(dash); for (const s of list) { k.beginPath(); if (s.length === 2 && Math.hypot(s[0][0] - s[1][0], s[0][1] - s[1][1]) < 1) { k.arc(...s[0], width * .8, 0, 7); k.fill(); continue; } k.moveTo(...s[0]); for (const p of s.slice(1)) k.lineTo(...p); k.stroke(); } };
+  ink(pic.grid, '#e9ecef', 1); pic.curves.forEach((q, i) => q && ink(q.shade, hue(i) + '44', 1.2)); ink(pic.axes, '#495057', 1.5);
+  for (const t of pic.ticks) if (t.strokes) { const X = t.strokes.flat().map(p => p[0]), Y = t.strokes.flat().map(p => p[1]); k.fillStyle = '#ffffffcc'; k.fillRect(Math.min(...X) - 2, Math.min(...Y) - 2, Math.max(...X) - Math.min(...X) + 4, Math.max(...Y) - Math.min(...Y) + 4); ink(t.strokes, '#495057', 1.3); }
+  pic.curves.forEach((q, i) => q && ink(q.strokes, hue(i), 2.8, q.dashed ? [7, 7] : []));
+  for (const p of pic.points) { k.beginPath(); k.arc(p.px, p.py, 4.5, 0, 7); k.fillStyle = p.kind === 'meeting' ? '#1f2a44' : '#fff'; k.strokeStyle = '#1f2a44'; k.lineWidth = 1.8; k.fill(); k.setLineDash([]); k.stroke(); }
+}
+const zoom = (f, X = .5, Y = .5) => { if (!view) return; const w = view.x1 - view.x0, h = view.y1 - view.y0; if ((f < 1 && w < 1e-4) || (f > 1 && w > 1e6)) return; const a = view.x0 + w * X, b = view.y1 - h * Y; view = { x0: a - w * X * f, x1: a + w * (1 - X) * f, y0: b - h * (1 - Y) * f, y1: b + h * Y * f }; graph(); };
+const grip = (el, move, end) => { let from = null; el.onpointerdown = e => { if (e.button || e.target.closest('button')) return; e.stopPropagation(); el.setPointerCapture(e.pointerId); from = [e.clientX, e.clientY]; }; el.onpointermove = e => { if (!from) return el === $('view') ? peek(e) : undefined; move(e.clientX - from[0], e.clientY - from[1]); from = [e.clientX, e.clientY]; }; el.onpointerup = el.onpointercancel = () => { if (from && end) end(); from = null; }; };
+const inside = () => { plot.w = Math.min(plot.w, c.clientWidth); plot.h = Math.min(plot.h, c.clientHeight); plot.x = Math.max(0, Math.min(plot.x, c.clientWidth - plot.w)); plot.y = Math.max(0, Math.min(plot.y, c.clientHeight - plot.h)); };
+grip($('bar'), (x, y) => { plot.mine = true; plot.x += x; plot.y += y; inside(); graph(); }, () => update());
+grip($('view'), (x, y) => { const w = $('view').clientWidth, h = $('view').clientHeight, a = x / w * (view.x1 - view.x0), b = y / h * (view.y1 - view.y0); view = { x0: view.x0 - a, x1: view.x1 - a, y0: view.y0 + b, y1: view.y1 + b }; graph(); });
+grip($('grow'), (x, y) => { plot.mine = true; const w = plot.w, h = plot.h; plot.w = Math.max(230, w + x); plot.h = Math.max(180, h + y); inside(); const cx = (view.x0 + view.x1) / 2, cy = (view.y0 + view.y1) / 2, a = (view.x1 - view.x0) * plot.w / w / 2, b = (view.y1 - view.y0) * (plot.h - 40) / (h - 40) / 2; view = { x0: cx - a, x1: cx + a, y0: cy - b, y1: cy + b }; graph(); }, () => update());
+$('view').onwheel = e => { e.preventDefault(); const b = $('view').getBoundingClientRect(); zoom(Math.exp(Math.max(-40, Math.min(40, e.deltaY)) * .006), (e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height); };
+/** Point at a dot to see its numbers. */
+function peek(e) { const b = $('view').getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, p = pic?.points.filter(q => Math.hypot(q.px - x, q.py - y) < 14).sort((q, r) => Math.hypot(q.px - x, q.py - y) - Math.hypot(r.px - x, r.py - y))[0], n = v => String(+v.toFixed(3)).replace('-', '−'); $('tip').hidden = !p; if (p) { $('tip').textContent = `(${n(p.x)}, ${n(p.y)})`; $('tip').style.left = Math.min(p.px + 10, b.width - 110) + 'px'; $('tip').style.top = Math.max(40, p.py + 8) + 'px'; } }
+$('view').onpointerleave = () => { $('tip').hidden = true; };
+$('zin').onclick = () => zoom(.7); $('zout').onclick = () => zoom(1 / .7); $('fit').onclick = () => { view = null; graph(); }; $('hide').onclick = () => { away = true; update(); }; $('show').onclick = () => { away = false; update(); };
+const at = e => { const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+const close = () => { $('pop').hidden = $('sel').hidden = true; chosen = null; };
+function open(idx) {
+  chosen = idx.map(i => strokes[i]); const p = chosen.flat(), xs = p.map(a => a[0]), ys = p.map(a => a[1]), x = Math.min(...xs), y = Math.min(...ys), X = Math.max(...xs), Y = Math.max(...ys);
+  Object.assign($('sel').style, { left: x - 10 + 'px', top: y - 10 + 'px', width: X - x + 20 + 'px', height: Y - y + 20 + 'px' }); $('sel').hidden = false;
+  $('ask').textContent = 'What did you write here?'; $('alts').replaceChildren(...reader.classify(chosen).map(a => { const b = document.createElement('button'); b.type = 'button'; b.textContent = a.label; b.onclick = () => teach(a.label); return b; }));
+  $('lab').value = ''; $('pop').hidden = false; $('pop').style.left = Math.max(8, Math.min(x, c.clientWidth - 300)) + 'px'; $('pop').style.top = Math.max(8, Y + 180 > c.clientHeight ? y - 175 : Y + 20) + 'px'; $('lab').focus();
+}
+function teach(l) { l = l.trim(); if (!l || !chosen) return; reader.teach(l, chosen); save(); close(); update(); }
+$('deg').onchange = () => update();
+c.onpointerdown = e => { if (e.button) return; c.setPointerCapture(e.pointerId); close(); if (fixing) drag = [at(e), at(e)]; else { clearTimeout(timer); cur = [at(e)]; } paint(); };
+c.onpointermove = e => {
+  if (drag) { drag[1] = at(e); const [a, b] = drag; Object.assign($('sel').style, { left: Math.min(a[0], b[0]) + 'px', top: Math.min(a[1], b[1]) + 'px', width: Math.abs(a[0] - b[0]) + 'px', height: Math.abs(a[1] - b[1]) + 'px' }); $('sel').hidden = false; return; }
+  if (!cur) return; for (const q of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) cur.push(at(q)); paint(); };
+c.onpointerup = c.onpointercancel = () => {
+  if (drag) { const [a, b] = drag; drag = null; $('sel').hidden = true; let idx;
+    if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 8) idx = symbols.filter(s => a[0] > s.box.x - 10 && a[0] < s.box.x + s.box.w + 10 && a[1] > s.box.y - 10 && a[1] < s.box.y + s.box.h + 10).sort((p, q) => p.box.w * p.box.h - q.box.w * q.box.h)[0]?.strokes;
+    else idx = strokes.flatMap((s, i) => s.every(p => p[0] >= Math.min(a[0], b[0]) && p[0] <= Math.max(a[0], b[0]) && p[1] >= Math.min(a[1], b[1]) && p[1] <= Math.max(a[1], b[1])) ? [i] : []);
+    if (idx?.length) open(idx); return; }
+  if (!cur) return; strokes.push(cur); cur = null; $('hint').hidden = true; paint(); timer = setTimeout(update, 180); };
+$('f').onsubmit = e => { e.preventDefault(); teach($('lab').value); };
+$('fix').onclick = () => { fixing = !fixing; $('fix').setAttribute('aria-pressed', fixing); $('fix').textContent = fixing ? 'Back to writing' : 'Fix or teach'; c.style.cursor = fixing ? 'pointer' : 'crosshair'; close(); paint(); };
+$('undo').onclick = () => { strokes.pop(); close(); update(); }; $('clear').onclick = () => { strokes = []; close(); update(); };
+$('forget').onclick = () => { if (confirm('Forget everything learned from your handwriting?')) { reader.forget(); writer.forget(); try { localStorage.removeItem(HAND); } catch {} save(); update(); } };
+addEventListener('keydown', e => { if (e.key === 'Escape') close(); }); new ResizeObserver(() => { paint(); if (plot) { inside(); graph(); } }).observe(c); update();
+</script></body></html>

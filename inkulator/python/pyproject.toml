@@ -1,0 +1,20 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "inkulator"
+version = "0.1.0"
+description = "Write maths by hand in a Jupyter notebook and get the answer in your own handwriting. Runs offline."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.9"
+dependencies = ["anywidget>=0.9"]
+keywords = ["handwriting", "math", "jupyter", "whiteboard", "latex"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/inkulator"]
+artifacts = ["src/inkulator/board.js"]
+
+[tool.hatch.build.targets.sdist]
+artifacts = ["src/inkulator/board.js"]
