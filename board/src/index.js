@@ -1,9 +1,11 @@
 // The part every whiteboard plug-in shares. It knows nothing about Excalidraw or tldraw: a small adapter tells it what is on the board and adds what it asks for.
 import { createReader, createWriter, finalLabels, toMathML, solve, curves, sketch, findRoom, follower } from 'math-ink-reader';
+import { chunks, pieces, place, questions } from './place.js';
 
 const SIZE = 60, FAR = 1e5;      // the reader likes writing about 60 high, and coordinates above zero
 const COLOR = ['#1971c2', '#e8590c', '#2f9e44', '#9c36b5', '#c2255c'];
 export const boxOf = pts => { let x = Infinity, y = Infinity, X = -Infinity, Y = -Infinity; for (const [a, b] of pts) { x = Math.min(x, a); y = Math.min(y, b); X = Math.max(X, a); Y = Math.max(Y, b); } return { x, y, w: X - x, h: Y - y }; };
+const PACE = { short: .6, normal: 1, long: 1.8 };
 const middle = a => [...a].sort((p, q) => p - q)[a.length >> 1];
 const holds = (a, b) => a.x <= b.x && a.y <= b.y && a.x + a.w >= b.x + b.w && a.y + a.h >= b.y + b.h;
 const meets = (a, b, m = 0) => a.x < b.x + b.w + m && a.x + a.w > b.x - m && a.y < b.y + b.h + m && a.y + a.h > b.y - m;
@@ -43,19 +45,25 @@ function picture(pic, w, h, skin) {
  */
 /** Where a floating panel sits on the board, so answers are not written under it. */
 const under = (el, view, root = el?.parentElement?.parentElement) => { const b = el?.getBoundingClientRect?.(), c = root?.getBoundingClientRect(); return b?.width && c ? [{ x: view.x + (b.left - c.left) / view.zoom, y: view.y + (b.top - c.top) / view.zoom, w: b.width / view.zoom, h: b.height / view.zoom }] : []; };
-export function attach(board, { degrees = false, on = true, graphs = true, delay = 350, animate, cover = null, storage = globalThis.localStorage ?? null, onUpdate = () => {} } = {}) {
+export function attach(board, { degrees = false, on = true, graphs = true, delay = 350, animate, cover = null, ask = true, pace = 'normal', storage = globalThis.localStorage ?? null, onUpdate = () => {} } = {}) {
   const covered = () => { const v = board.view(), { root, list = [] } = board.menus?.() ?? {}; return [...under(typeof cover === 'function' ? cover() : cover, v), ...[...list].flatMap(e => under(e, v, root))]; };
-  const KEY = 'math-ink-reader', HAND = 'math-ink-writer', load = k => { try { return JSON.parse(storage?.getItem(k)) ?? {}; } catch { return {}; } }, keep = (k, v) => { try { storage?.setItem(k, JSON.stringify(v)); } catch {} };
-  const reader = createReader({ samples: load(KEY) }), writer = createWriter({ samples: load(HAND) });
+  const KEY = 'math-ink-reader', HAND = 'math-ink-writer', WAYS = 'math-ink-ways', load = k => { try { return JSON.parse(storage?.getItem(k)) ?? {}; } catch { return {}; } }, keep = (k, v) => { try { storage?.setItem(k, JSON.stringify(v)); } catch {} };
+  const reader = createReader({ samples: load(KEY) }), plain = createReader();      // knows nothing about this person, so it reads like a stranger would
+  const twist = (g, a) => g.map(s => s.map(([x, y]) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)])), SAME = { x: '×', '×': 'x', 0: 'o', o: '0', 1: 'l' };
+  const clearly = (l, g) => { const at = a => { const r = plain.classify(twist(g, a)); return r.filter(q => q.label === l || q.label === SAME[l]).reduce((n, q) => n + q.confidence, 0); }; return plain.labels.includes(l) ? .6 * at(0) + .2 * at(.1) + .2 * at(-.1) : null; };
+  const writer = createWriter({ samples: load(HAND), judge: clearly });
   const calm = () => animate === false || (animate === undefined && !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
-  let timer = 0, pen = 0, last = '', read = new Map(), made = new Set(), queue = [], state = { on, degrees, lines: [], latest: -1, selection: null, taught: Object.keys(reader.exportSamples()), hand: writer.known }, dead = false; const plotted = new Map();
+  const ways = load(WAYS); ask = ways.ask ?? ask; pace = PACE[ways.pace] ? ways.pace : pace;
+  // offers: answers that are ready but not on the board yet. Someone has to show them (see offers.js); without that they are written at once.
+  const offers = new Map(), beats = []; let shows = false, touched = 0, bell = 0;
+  let timer = 0, pen = 0, last = '', read = new Map(), made = new Set(), queue = [], state = { on, degrees, ask, pace, offers: [], lines: [], latest: -1, selection: null, taught: Object.keys(reader.exportSamples()), hand: writer.known }, dead = false; const plotted = new Map();
 
-  const change = (add = [], gone = new Set()) => { if (add.length || gone.size) board.change(add, gone); };
+  const change = (add = [], gone = new Set(), how = {}) => { if (add.length || gone.size) board.change(add, gone, how); };
   const tell = more => { state = { ...state, ...more }; onUpdate(state); };
 
   /** Reads one block. Sizes are doubled or halved until the writing has the height the reader likes. */
   function readBlock(strokes) {
-    const key = strokes.map(s => s.id + ':' + s.version).join(); if (read.has(key)) return read.get(key);
+    const key = strokes.map(s => s.id + ':' + s.version).join(); if (read.has(key)) return read.get(key); const whole = strokes, { rest, marks } = questions(strokes); strokes = rest; if (!strokes.length) { const none = { key, k: 1, symbols: [], lines: [], box: boxOf(whole.flatMap(s => s.points)) }; return none; }
     const d = strokes.map(s => { const b = boxOf(s.points); return Math.max(b.w, b.h); }).sort((a, b) => b - a), k = 2 ** Math.round(Math.log2(SIZE / Math.max(d[d.length >> 2], 2)));
     const ink = strokes.map(s => ({ id: s.id, points: s.points.map(([x, y]) => [x * k + FAR, y * k + FAR]) })), page = reader.understand(ink), upright = ink.map((s, i) => ({ id: s.id, points: page.strokes[i] })), final = new Map(page.lines.flatMap(l => finalLabels(l.tree)).map(f => [f.ids.join(), f.label]));
     for (const s of page.symbols) { const f = final.get(s.ids.join()); if (f && f !== s.label) { s.label = f; s.confidence = 1; } }
@@ -64,6 +72,8 @@ export function attach(board, { degrees = false, on = true, graphs = true, delay
     const scrap = l => l.of.length < 2 || (l.of.length < 5 && !l.of.some(s => '=<>≤≥'.includes(s.label)) && l.of.some(s => /[α-ωΑ-Ω∂∇→]/.test(s.label) && !'πθΣ'.includes(s.label)));      // a stick man looks like 0/λ
     const good = lines.filter(l => !scrap(l) && l.sure > .7 && l.of.filter(s => s.confidence < .45).length <= Math.max(l.of.length / 5, l.of.length > 3 && l.of.some(s => s.label === '=') ? 1 : 0));
     if (good.length && writer.learn(good.flatMap(l => l.of), upright)) keep(HAND, writer.exportSamples());
+    // "5 + 3 ?" asks the same as "5 + 3 =", and the answer goes after the question mark.
+    for (const m of marks) { const c = m.box.y + m.box.h / 2, l = good.filter(l => m.box.x > l.scene.x + .5 * l.scene.w && m.box.x - l.scene.x - l.scene.w < 3 * l.tall && c > l.scene.y - .6 * l.tall && c < l.scene.y + l.scene.h + .6 * l.tall).sort((a, b) => b.scene.x + b.scene.w - a.scene.x - a.scene.w)[0]; if (!l) continue; l.mark = m.box; l.ids = [...l.ids, ...m.ids]; if (!/[=<>≤≥≈]/.test(l.text)) { l.text += '='; l.tree = { ...l.tree, items: [...l.tree.items, { type: 'symbol', label: '=' }] }; } }
     const out = { key, k, ink: upright, level: page.level, back: page.back, symbols: page.symbols, lines: good, skipped: lines.length - good.length, box: boxOf(strokes.flatMap(s => s.points)) }; return out;
   }
 
@@ -81,9 +91,30 @@ export function attach(board, { degrees = false, on = true, graphs = true, delay
     parted.set(key, out); return out;
   }
 
+  const cut = new Map(), chunksOf = (s, step) => { const k = s.id + ':' + s.version + ':' + Math.round(step); if (!cut.has(k)) { if (cut.size > 4000) cut.clear(); cut.set(k, chunks(s.points, step)); } return cut.get(k); };
+  const sceneOf = b => ([x, y]) => [(x - FAR) / b.k, (y - FAR) / b.k], middleOf = q => [q.x + q.w / 2, q.y + q.h / 2];
+  /** Where the line ends: the place for an answer or a button. */
+  function endOf(l) { const b = l.block, at = sceneOf(b), boxes = l.of.map(s => turned(s.box, b.back, at)), last = l.mark ?? boxes.reduce((m, q) => q.x + q.w > m.x + m.w ? q : m); return { x: Math.max(...boxes.map(q => q.x + q.w), l.mark ? l.mark.x + l.mark.w : -Infinity), y: last.y + last.h / 2 }; }
+  /** Writes one answer so that a stranger could read it, right after its line. */
+  function compose(l, a, full, sight) {
+    const b = l.block, at = sceneOf(b), size = writer.hand(l, b.symbols).size / b.k, items = l.tree.items.map(t => t.type === 'power' || t.type === 'prime' ? t.base : t).filter(t => t?.box), spots = items.map(t => at(b.back(middleOf(t.box)))), end = endOf(l), asked = !!l.mark || l.tree.items.at(-1)?.label === '=';
+    const list = []; a.answers.forEach((z, k) => { if (k) list.push({ type: 'symbol', label: ',' }); list.push(...z.tree.items); }); const tree = { type: 'row', items: list }, first = [...l.says, ...String(l.ids[0])].reduce((h, c) => h * 31 + c.codePointAt(0) >>> 0, 7);
+    const want = lettersOf(tree); let plain_ = null, seed = first, loose = 1, g = writer.draw(tree, { size: 100, seed, loose }); if (!g) return null;
+    // Read it back. Whatever a stranger would get wrong is written with a clean shape instead.
+    let wrong = misread(g, want); for (const [n, how] of [[1, 1], [2, .7], [3, .4]]) { if (!wrong.size) break; seed = first + n * 977; loose = how; g = writer.draw(tree, { size: 100, seed, loose }); wrong = misread(g, want); }
+    if (wrong.size) { plain_ = wrong; loose = .3; if (misread(writer.draw(tree, { size: 100, seed, loose, plain: plain_ }), want).size) { plain_ = true; loose = 0; } }
+    const draw = k => writer.draw(tree, { size: size * k, seed, loose, plain: plain_ }), n = a.answers.length, parts = n > 1 && n < 5 ? k => a.answers.map(z => writer.draw(z.tree, { size: size * k, seed, loose, plain: plain_ })) : null;
+    const last = l.mark ? middleOf(l.mark) : spots.at(-1) ?? [end.x, end.y], r = place({ spots: l.mark ? [...spots, last] : spots, end: last, right: end.x, left: l.scene.x, bottom: l.scene.y + l.scene.h }, { size, asked, apart: !asked, draw, parts, full, sight }); return r && { ...r, asked, near: end };
+  }
+  const lettersOf = t => { const out = [], go = t => { if (Array.isArray(t)) return t.forEach(go); if (!t || typeof t !== 'object') return; if (t.type === 'symbol') out.push(t.label); if (t.type === 'number') out.push(...t.value); if (t.type === 'function') out.push(...t.name); for (const k of ['items', 'top', 'bottom', 'inside', 'index', 'base', 'sup', 'sub', 'below', 'above', 'rows']) go(t[k]); }; go(t); return out; };
+  function misread(g, want) {
+    const page = plain.understand(g.map((points, id) => ({ id, points }))), final = new Map(page.lines.flatMap(l => finalLabels(l.tree)).map(f => [f.ids.join(), f.label])), got = page.symbols.map(s => final.get(s.ids.join()) ?? s.label), wrong = new Set();
+    for (const l of want) { const i = got.findIndex(q => q === l || q === SAME[l] || (l === '·' && q === '.')); if (i < 0) wrong.add(l); else got.splice(i, 1); } return wrong;
+  }
+
   function run() {
     timer = 0; if (dead || !state.on) return; if (board.busy()) { later(); return; } hurry();
-    const ink = board.ink().map(s => ({ id: s.id, version: s.version, points: s.points })).filter(s => s.points.length), inkBoxes = ink.map(s => boxOf(s.points)), ours = board.ours(), page = blocks(ink).flatMap(apart).map(readBlock); read = new Map(page.map(b => [b.key, b]));
+    const ink = board.ink().map(s => ({ id: s.id, version: s.version, points: s.points })).filter(s => s.points.length), inkBoxes = ink.map(s => boxOf(s.points)), ours = board.ours(), groups = blocks(ink).map(g => pieces(g).flatMap(apart).map(readBlock)), page = groups.flat(); read = new Map(page.map(b => [b.key, b]));
     // Top to bottom, then left to right, so a = 3 can be used in the lines that follow.
     const lines = page.flatMap(b => b.lines.map(l => ({ ...l, block: b }))).sort((a, b) => a.scene.y + a.scene.h / 2 - b.scene.y - b.scene.h / 2), rows = [];
     for (const l of lines) { const y = l.scene.y + l.scene.h / 2, r = rows.at(-1); if (r && y < r.y + .35 * Math.min(r.h, l.tall)) r.list.push(l); else rows.push({ y, h: l.tall, list: [l] }); }
@@ -91,44 +122,68 @@ export function attach(board, { degrees = false, on = true, graphs = true, delay
     const wanted = new Set(), add = [], gone = new Set(), written = [], held = new Map(); for (const e of ours) { const t = e.data; (held.get(t.key) ?? held.set(t.key, []).get(t.key)).push(e); }
     const spot = e => e.box;
     // 1. Which answers are already there, and which are out of date?
-    order.forEach((l, i) => { const a = said[i]; l.key = a?.answers.length && a.kind !== 'check' ? hash(['a', l.ids.join(), l.text, a.answers.map(z => z.text).join(), ...[l.scene.x, l.scene.y, l.scene.w].map(v => Math.round(v / 2))].join('|')) : null; if (l.key) wanted.add(l.key); });
-    const plots = graphs ? page.map(b => { const mine = order.map((l, i) => l.block === b ? shapes[i] : null); const ids = order.flatMap((l, i) => mine[i] ? l.ids : []).sort(); return ids.length ? { b, mine, ids, key: hash(['g', state.degrees,  ...order.flatMap((l, i) => mine[i] ? [l.text + JSON.stringify(mine[i], (k, v) => typeof v === 'bigint' ? String(v) : v)] : [])].join('|') + ids[0]) } : null; }).filter(Boolean) : [];
+    order.forEach((l, i) => { const a = said[i]; l.says = a?.answers.map(z => z.text).join() ?? ''; l.key = a?.answers.length && a.kind !== 'check' ? hash(['a', l.ids.join(), l.text, l.says, ...(shows ? [] : [l.scene.x, l.scene.y, l.scene.w].map(v => Math.round(v / 2)))].join('|')) : null; if (l.key) wanted.add(l.key); });
+    const plots = graphs ? groups.map(g => { const mine = order.map((l, i) => g.includes(l.block) ? shapes[i] : null), b = { k: g[0].k, box: boxOf(g.flatMap(b => [[b.box.x, b.box.y], [b.box.x + b.box.w, b.box.y + b.box.h]])) }; const ids = order.flatMap((l, i) => mine[i] ? l.ids : []).sort(); return ids.length ? { b, mine, ids, key: hash(['g', state.degrees,  ...order.flatMap((l, i) => mine[i] ? [l.text + JSON.stringify(mine[i], (k, v) => typeof v === 'bigint' ? String(v) : v)] : [])].join('|') + ids[0]) } : null; }).filter(Boolean) : [];
     plots.forEach(p => wanted.add(p.key));
-    for (const e of ours) if (!wanted.has(e.data.key)) gone.add(e.id);
-    const stay = ours.filter(e => !gone.has(e.id) && e.data.kind === 'answer').map(spot), others = [...board.others(), ...covered()], graphsNow = ours.filter(e => e.data.kind === 'graph' && !gone.has(e.id));
+    // With someone there to say yes, what is on the board stays exactly as it is, like any other ink. Otherwise answers follow their line.
+    if (!shows) for (const e of ours) if (!wanted.has(e.data.key)) gone.add(e.id);
+    const kept = l => shows ? ours.filter(e => e.data.kind === 'answer' && e.data.of.some(i => l.ids.includes(i))) : [], fine = l => held.has(l.key) || kept(l).some(e => e.data.says === undefined || e.data.says === l.says);
+    const tone_ = board.skin?.().name ?? '', bits = inkBoxes.length ? middle(inkBoxes.map(b => Math.max(b.w, b.h))) * .3 || 6 : 6, solid = ink.flatMap(s => chunksOf(s, bits)), moved = o => { const l = order.find(l => l.key === o.base); return l && Math.abs(l.scene.x - o.from.x) + Math.abs(l.scene.y - o.from.y) + Math.abs(l.scene.w - o.from.w) > .4 * l.tall; }, dropped = [];
+    for (const [k, o] of offers) if (!wanted.has(k) || o.tone !== tone_ || (o.kind === 'answer' && moved(o)) || (solid.some(q => meets(q, o.box)) && (o.kind === 'graph' || o.strokes.some(s => chunks(s, bits).some(c => solid.some(q => meets(q, c, 1))))))) { offers.delete(k); dropped.push(o); }
+    const offered = kind => [...offers.values()].filter(o => o.kind === kind);
+    const stay = [...ours.filter(e => !gone.has(e.id) && e.data.kind === 'answer'), ...offered('answer')].map(spot), others = [...board.others(), ...covered()], graphsNow = [...ours.filter(e => e.data.kind === 'graph' && !gone.has(e.id)), ...offered('graph')];
     const removed = key => made.has(key) && !held.has(key);         // the person rubbed it out: leave it out
-    // 2. Write the missing answers, where the person can see them if there is room.
+    // 2. Write the missing answers, right after the line, where the person can see them if there is room.
     const { zoom: closeup, ...window_ } = board.view(), rim = 8 / closeup, sight = { x: window_.x + rim, y: window_.y + rim, w: window_.w - 2 * rim, h: window_.h - 2 * rim };
-    for (const b of page) {
-      const need = b.lines.map(l => order.find(o => o.block === b && o.text === l.text && o.ids.join() === l.ids.join())), todo = need.map(l => l.key && !held.has(l.key) && !removed(l.key) ? said[order.indexOf(l)] : null); if (!todo.some(Boolean)) continue;
-      const to = q => turned(q, ([x, y]) => [x * b.k + FAR, y * b.k + FAR], b.level), avoid = [...stay, ...written, ...others.filter(q => !b.lines.some(l => holds(q, l.scene))), ...graphsNow.map(spot), ...page.filter(o => o !== b).flatMap(o => o.lines.length ? o.lines.map(l => l.scene) : [o.box])].map(to);
-      writer.answers({ symbols: b.symbols, lines: need }, todo, { avoid, view: to(sight) }).forEach((r, i) => {
-        if (!r) return; const l = need[i], group = name(), home = board.page?.(), back = r.strokes.map(s => s.map(b.back).map(([x, y]) => [(x - FAR) / b.k, (y - FAR) / b.k]));
-        written.push(boxOf(back.flat())); made.add(l.key); queue.push(...back.map((points, n) => ({ kind: 'answer', points, group, home, like: l.ids, last: n === back.length - 1, data: { kind: 'answer', key: l.key, of: l.ids } })));
-      });
-    }
+    order.forEach((l, i) => {
+      if (!l.key || fine(l) || offers.has(l.key) || removed(l.key)) return; const old = kept(l).map(e => e.id), full = [...solid, ...ours.filter(e => !gone.has(e.id) && !old.includes(e.id)).map(spot), ...offered('answer').flatMap(o => o.strokes.flatMap(s => chunks(s, bits))), ...offered('graph').map(spot), ...written, ...others.filter(q => !holds(q, l.scene))];
+      const r = compose(l, said[i], full, sight); if (!r) return; const group = name(), home = board.page?.();
+      const items = r.strokes.map((points, n) => ({ kind: 'answer', points, group, home, like: l.ids, last: n === r.strokes.length - 1, data: { kind: 'answer', key: l.key, says: l.says, of: l.ids } })); written.push(r.box);
+      if (shows) offer({ kind: 'answer', base: l.key, box: r.box, items, strokes: r.strokes, pen: board.pen?.(l.ids) ?? { color: '#1971c2', width: 3 }, of: l.ids, from: l.scene, near: r.near, replaces: old, tone: tone_, asked: r.asked }); else { made.add(l.key); queue.push(...items); }
+    });
     // 3. Draw the graphs. One the person moved or resized keeps its place and size.
     for (const p of plots) {
       const now = held.get(p.key)?.[0], place = now && spot(now), at = now?.data.at, own = e => { const a = e.data.at; return Math.abs(e.box.x - a[0]) + Math.abs(e.box.y - a[1]) + Math.abs(e.box.w - a[2]) + Math.abs(e.box.h - a[3]) > 1; };
       const skin = board.skin?.(), tint = skin?.name ?? '', stale = now && (now.data.skin ?? '') !== tint;      // the board went light or dark
-      if (now && !stale && (own(now) || !inkBoxes.some(b => meets(b, place)) && !written.some(w => meets(w, place)))) continue;
-      if (!now && removed(p.key)) continue;
-      const W = 400, H = 290, u = 1 / p.b.k, before = now ?? ours.find(e => gone.has(e.id) && e.data.kind === 'graph' && e.data.of.some(id => p.ids.includes(id))); const free = r => !inkBoxes.some(b => meets(b, r)) && ![...stay, ...written, ...others].some(o => meets(o, r)); let q = !now && before && (own(before) || free(spot(before))) ? spot(before) : null; if (stale && (own(now) || free(place))) q = place;
-      if (now) gone.add(now.id); const kept = keptFrom(p, now ?? before, !!now), room = kept.free.length * 30;
+      if (now && !stale && (shows || own(now) || !inkBoxes.some(b => meets(b, place)) && !written.some(w => meets(w, place)))) continue;
+      if (!now && (removed(p.key) || offers.has(p.key))) continue;
+      const W = 400, H = 290, u = 1 / p.b.k, before = now ?? ours.find(e => !wanted.has(e.data.key) && e.data.kind === 'graph' && e.data.of.some(id => p.ids.includes(id))); const free = r => !inkBoxes.some(b => meets(b, r)) && ![...stay, ...written, ...others].some(o => meets(o, r)); let q = !now && before && (shows || own(before) || free(spot(before))) ? spot(before) : null; if (stale && (shows || own(now) || free(place))) q = place; if (!q && !now) { const was = dropped.find(o => o.kind === 'graph' && o.of.some(i => p.ids.includes(i))); if (was && free(was.box)) q = was.box; }
+      if (now ?? (shows && before)) gone.add((now ?? before).id); const kept = keptFrom(p, now ?? before, !!now), room = kept.free.length * 30;
       if (!q) {
         const { zoom, ...seen } = board.view(), near = p.b.box, taken = [...stay, ...written, ...others, ...graphsNow.filter(e => !gone.has(e.id)).map(spot), ...page.flatMap(b => b.lines.length ? b.lines.map(l => l.scene) : [b.box]), ...add.map(a => a.box)];
         const look = (r, small = 1) => { const u = small / p.b.k, t = 1 / u, f = findRoom(taken.map(o => ({ x: (o.x - r.x) * t, y: (o.y - r.y) * t, w: o.w * t, h: o.h * t })), { width: r.w * t, height: r.h * t, w: W, h: H + room, near: { x: (near.x + near.w - r.x) * t + 40, y: (near.y - r.y) * t } }); return f && { x: f.x * u + r.x, y: f.y * u + r.y, w: f.w * u, h: f.h * u * H / (H + room) }; };      // room for the sliders below
         const pad = Math.min(60 / zoom, seen.w * .03), view = { x: seen.x + pad, y: seen.y + 1.5 * pad, w: seen.w - 2 * pad, h: seen.h - 3 * pad };      // clear of the board's own buttons
         q = (meets(view, near) && (look(view) || look(view, .6))) || look({ x: near.x, y: near.y, w: near.w + 1100 * u, h: near.h + 700 * u }) || { x: near.x + near.w + 40 * u, y: near.y, w: W * u, h: H * u };
       }
-      const { svg, wide, high } = render(p, q, kept); made.add(p.key);
-      add.push({ kind: 'graph', box: q, svg, width: wide, height: high, home: board.page?.(), data: { kind: 'graph', key: p.key, ...(tint && { skin: tint }), ...remember(kept), of: p.ids, at: before && own(before) && (!now || stale) ? before.data.at : [q.x, q.y, q.w, q.h] } });
+      const { svg, wide, high } = render(p, q, kept), item = { kind: 'graph', box: q, svg, width: wide, height: high, home: board.page?.(), data: { kind: 'graph', key: p.key, ...(tint && { skin: tint }), ...remember(kept), of: p.ids, at: before && own(before) && (!now || stale) ? before.data.at : [q.x, q.y, q.w, q.h] } };
+      if (shows && !now && !before) { const ls = order.filter((l, i) => p.mine[i]), l = ls.find(l => l.ids.includes(ink.at(-1)?.id)) ?? ls.at(-1); offer({ kind: 'graph', base: p.key, box: q, items: [item], svg: render(p, q, kept, true).svg, of: p.ids, near: endOf(l), tone: tone_ }); } else { made.add(p.key); add.push(item); }
     }
     for (const k of made) if (!wanted.has(k)) made.delete(k);
     plotted.clear(); for (const p of plots) plotted.set(p.key, p); const newest = ink.at(-1)?.id;
     change(add, gone); reveal();
-    tell({ hand: writer.known, latest: order.findIndex(l => l.ids.includes(newest)), lines: order.map((l, i) => ({ text: l.text, latex: l.latex, mathml: toMathML(l.tree), sure: l.of.every(s => s.confidence > .7), kind: said[i]?.kind ?? null, answers: (said[i]?.kind === 'check' ? [] : said[i]?.answers ?? []).map(a => ({ text: a.text, mathml: a.mathml, approx: a.approx })), note: said[i]?.note, right: said[i]?.right, graph: !!shapes[i], symbols: l.of.map(s => ({ label: s.label, confidence: s.confidence, ids: s.ids })), shown: !!l.key && (held.has(l.key) || queue.some(z => z.data.key === l.key) || made.has(l.key)), ids: l.ids })) });
+    ring(false); tell({ offers: ready(), hand: writer.known, latest: order.findIndex(l => l.ids.includes(newest)), lines: order.map((l, i) => ({ text: l.text, latex: l.latex, mathml: toMathML(l.tree), sure: l.of.every(s => s.confidence > .7), kind: said[i]?.kind ?? null, answers: (said[i]?.kind === 'check' ? [] : said[i]?.answers ?? []).map(a => ({ text: a.text, mathml: a.mathml, approx: a.approx })), note: said[i]?.note, right: said[i]?.right, graph: !!shapes[i], symbols: l.of.map(s => ({ label: s.label, confidence: s.confidence, ids: s.ids })), shown: !!l.key && !offers.has(l.key) && (fine(l) || queue.some(z => z.data.key === l.key) || (!shows && made.has(l.key))), ids: l.ids })) });
   }
+
+  // ---- suggestions ----
+  let count = 0; const byKey = k => [...offers.values()].find(o => o.key === k);
+  const clock = () => performance.now(), ready = () => [...offers.values()].filter(o => o.ready);
+  /** How long to wait after the last stroke. It follows the person's own rhythm: someone who writes slowly gets more time. */
+  function pause() { const b = [...beats].sort((p, q) => p - q), usual = b.length > 5 ? 1.4 * b[Math.floor(b.length * .75)] : 750; return Math.max(550, Math.min(1000, usual)) * PACE[state.pace]; }
+  function offer(o) { offers.set(o.base, { ...o, key: o.base + '~' + ++count, due: o.asked ? Math.min(450, pause()) * (state.pace === 'long' ? 1.8 : 1) : pause(), ready: false }); }
+  /** Shows each suggestion when its time has come and the pen is up. */
+  function ring(say = true) {
+    clearTimeout(bell); const t = clock() - touched, wait = [...offers.values()].filter(o => !o.ready); if (!wait.length || dead) return; const down = board.busy(); let any = false;
+    if (!down) for (const o of wait) if (o.due <= t + 5) { o.ready = any = true; }
+    const next = Math.min(...wait.filter(o => !o.ready).map(o => o.due - t)); if (next < Infinity) bell = setTimeout(ring, down ? 120 : Math.max(20, next)); if (any && say) tell({ offers: ready() });
+  }
+  const chose = {
+    /** Someone is there to show suggestions. */
+    show() { if (shows) return; shows = true; if (state.on) later(); },
+    /** Puts a suggestion on the board as real ink. The person can undo it. */
+    accept(key) { const o = byKey(key); if (!o) return false; offers.delete(o.base); made.add(o.base); change(o.items.map(i => ({ ...i, drawn: true })), new Set(o.replaces ?? []), { undo: true }); tell({ offers: ready(), lines: state.lines.map(l => o.kind === 'answer' && l.ids.join() === o.of.join() ? { ...l, shown: true } : l) }); return true; },
+    /** Leaves a suggestion out until the line changes. */
+    dismiss(key) { const o = byKey(key); if (!o) return false; offers.delete(o.base); made.add(o.base); tell({ offers: ready() }); return true; },
+  };
 
   // ---- graphs a person can play with ----
   const keptFrom = (p, old, same) => { const free = [...new Set(p.mine.flatMap(c => c?.free ?? []))].sort(), was = old?.data.set ?? {}; return { free, set: Object.fromEntries(free.map(n => [n, was[n] ?? 1])), view: (same && old?.data.view) || undefined }; };
@@ -153,29 +208,33 @@ export function attach(board, { degrees = false, on = true, graphs = true, delay
   /** Answers appear stroke by stroke, like someone writing. */
   function reveal() { clearTimeout(pen); if (!queue.length) return; if (calm()) return hurry(); change([queue.shift()]); pen = setTimeout(reveal, 70); }
   function hurry() { clearTimeout(pen); if (queue.length) change(queue.splice(0)); }
-  function later() { clearTimeout(timer); timer = setTimeout(run, delay); }
+  function later() { clearTimeout(timer); timer = setTimeout(run, shows ? Math.min(delay, 220) : delay); }
 
   function seen() {
     if (dead) return; const pick = board.selected().join(), at = pick ? boxOf(chosen().flatMap(s => s.points)) : null;
     if (pick !== (state.selection?.key ?? '')) { const picked = pick ? chosen() : [], s = picked.length && picked.length < 7 ? scaled(picked) : null; tell({ selection: s ? { key: pick, box: at, guesses: reader.classify(s).slice(0, 5).map(a => a.label) } : pick ? { key: pick, box: at, guesses: [] } : null }); }
     else if (at && (Math.abs(at.x - state.selection.box.x) + Math.abs(at.y - state.selection.box.y) > .5)) tell({ selection: { ...state.selection, box: at } });
-    const key = board.version(); if (key === last) return; last = key; if (state.on) later();
+    const key = board.version(); if (key === last) return; last = key; { const t = clock(), gap = t - touched; if (gap > 60 && gap < 2200) { beats.push(gap); if (beats.length > 40) beats.shift(); } touched = t; } if (state.on) later();
   }
   const chosen = () => { const ids = new Set(board.selected()); return board.ink().filter(s => ids.has(s.id)); };
   const scaled = list => { const s = list.map(q => q.points), b = boxOf(s.flat()), k = SIZE / Math.max(b.w, b.h, 1); return s.map(q => q.map(([x, y]) => [(x - b.x) * k, (y - b.y) * k])); };
   const again = () => { read.clear(); clearTimeout(timer); run(); };
-  const wipe = () => { clearTimeout(pen); queue = []; made.clear(); change([], new Set(board.ours().map(e => e.id))); };
+  const wipe = () => { clearTimeout(pen); clearTimeout(bell); queue = []; offers.clear(); tell({ offers: [] }); made.clear(); if (!shows) change([], new Set(board.ours().map(e => e.id))); };
   const off = board.watch(seen);
   const maths = {
-    get state() { return state; }, graphs: plays,
-    /** Turning it off takes the answers away; turning it on brings them back. */
+    get state() { return state; }, graphs: plays, offers: chose,
+    /** True shows the answer faintly. False only shows a Solve or Graph button. Either way nothing is written without a yes. */
+    setAsk(v) { keep(WAYS, { ...load(WAYS), ask: v }); tell({ ask: v }); },
+    /** 'short', 'normal' or 'long': the pause before an answer comes. */
+    setPace(v) { if (!PACE[v]) return; keep(WAYS, { ...load(WAYS), pace: v }); tell({ pace: v }); },
+    /** Turning it off stops suggestions. Accepted answers stay. */
     setOn(v) { if (v === state.on) return; tell({ on: v, lines: v ? state.lines : [] }); if (v) again(); else { clearTimeout(timer); wipe(); } },
     setDegrees(v) { tell({ degrees: v }); if (state.on) again(); },
     /** Teaches the reader what the selected strokes are. */
     teach(label) { const els = chosen(); label = label.trim(); if (!els.length || !label) return false; reader.teach(label, scaled(els)); keep(KEY, reader.exportSamples()); tell({ taught: Object.keys(reader.exportSamples()) }); again(); return true; },
     forget() { reader.forget(); writer.forget(); keep(KEY, {}); keep(HAND, {}); tell({ taught: [], hand: [] }); if (state.on) again(); },
     refresh: again,
-    stop() { hurry(); dead = true; clearTimeout(timer); clearTimeout(pen); off(); },
+    stop() { hurry(); dead = true; clearTimeout(bell); clearTimeout(timer); clearTimeout(pen); off(); },
   };
   seen(); return maths;
 }

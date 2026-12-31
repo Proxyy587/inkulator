@@ -32,15 +32,16 @@ function adapter(api, color) {
     watch: fn => api.onChange(() => fn()),
     menus: () => { const root = globalThis.document?.querySelector?.('.excalidraw'); return { root, list: root?.querySelectorAll?.('.App-menu__left, .App-toolbar, .App-bottom-bar > .Island, .mobile-misc-tools-container, .mi-open') ?? [] }; },
     hide(id, on) { api.updateScene({ elements: api.getSceneElementsIncludingDeleted().map(e => e.id === id ? { ...e, opacity: on ? 0 : 100, version: e.version + 1, versionNonce: number(), updated: Date.now() } : e), captureUpdate: 'NEVER' }); },
-    change(add, gone) {
+    pen: like => { const w = api.getSceneElements().filter(e => like.includes(e.id)).map(e => e.strokeWidth).sort((p, q) => p - q); return { color, width: (w[w.length >> 1] ?? 2) * 2.6 }; },
+    change(add, gone, { undo = false } = {}) {
       const all = api.getSceneElementsIncludingDeleted(), wide = new Map(all.map(e => [e.id, e.strokeWidth]));
       const made = add.map(a => {
         if (a.kind === 'answer') { const w = a.like.map(id => wide.get(id) ?? 2).sort((p, q) => p - q); return penStroke(a.points, { strokeColor: color, strokeWidth: w[w.length >> 1] ?? 2, groupIds: [a.group], data: a.data }); }
         const fileId = hash(a.svg) + hash(a.svg + 'x'); api.addFiles([{ id: fileId, mimeType: 'image/svg+xml', dataURL: 'data:image/svg+xml;base64,' + btoa(a.svg), created: Date.now() }]);
         return element('image', a.box, { strokeColor: 'transparent', fileId, status: 'saved', scale: [1, 1], crop: null, data: a.data });
       });
-      // NEVER: undo stays about what the person did
-      api.updateScene({ elements: [...all.map(e => gone.has(e.id) && !e.isDeleted ? { ...e, isDeleted: true, version: e.version + 1, versionNonce: number(), updated: Date.now() } : e), ...made], captureUpdate: 'NEVER' });
+      // Undo stays about what the person did, and accepting an answer is one of those things.
+      api.updateScene({ elements: [...all.map(e => gone.has(e.id) && !e.isDeleted ? { ...e, isDeleted: true, version: e.version + 1, versionNonce: number(), updated: Date.now() } : e), ...made], captureUpdate: undo ? 'IMMEDIATELY' : 'NEVER' });
     },
   };
 }

@@ -1,4 +1,5 @@
 // What floats over the board: a dot that follows a curve, a few buttons beside a graph, sliders for its letters, and the choices for a symbol that was read wrongly.
+import { mountOffers } from './offers.js';
 import { addStyle, button, drawing, keepIn, make } from './dom.js';
 
 const CSS = `.mt{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:1}.mt>*{position:absolute}.mt [hidden]{display:none!important}
@@ -8,6 +9,7 @@ const CSS = `.mt{position:absolute;left:0;top:0;width:0;height:0;pointer-events:
 .mt-dot{width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:50%;background:var(--mi-main);box-shadow:0 0 0 2px var(--mi-bg)}.mt-say{padding:2px 7px;border-radius:6px;background:var(--mi-bg);color:var(--mi-text);box-shadow:var(--mi-shadow);font-size:12.5px;line-height:18px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .mt-slide{display:grid;gap:2px;pointer-events:auto;color:var(--mi-text)}.mt-slide label{display:grid;grid-template-columns:16px 1fr 38px;gap:8px;align-items:center;height:28px;font-size:14px}.mt-slide i{font-family:"STIX Two Math","Cambria Math",serif;font-size:17px;text-align:right}.mt-slide output{font-variant-numeric:tabular-nums}
 .mt input[type=range]{all:unset;height:24px;width:100%;cursor:pointer;touch-action:none;background:linear-gradient(var(--mi-line),var(--mi-line)) center/100% 3px no-repeat}.mt input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:var(--mi-main)}.mt input[type=range]::-moz-range-thumb{width:15px;height:15px;border:0;border-radius:50%;background:var(--mi-main)}
+.mt-bar,.mt-pick{transition:opacity .14s ease-out,translate .2s cubic-bezier(.2,.9,.3,1)}@starting-style{.mt-bar,.mt-pick{opacity:0;translate:0 4px}}
 .mt .grip{cursor:move;touch-action:none}`;
 const ICON = { grip: '<path d="M12 3v18M3 12h18M9.5 5.500L12 3l2.500 2.500M9.500 18.500L12 21l2.500-2.500M5.500 9.500L3 12l2.500 2.500M18.500 9.500L21 12l-2.500 2.500"/>', look: '<path d="M8 12V5.700a1.500 1.500 0 013 0V11m0-.5V4.500a1.500 1.500 0 013 0V11m0-.5V6a1.500 1.500 0 013 0v7.500c0 4-2.300 6.500-5.700 6.500-2.600 0-4-1.100-5.300-3.200L4 13.400a1.500 1.500 0 012.500-1.600L8 13.600"/>', less: '<path d="M5 12h14"/>', more: '<path d="M5 12h14M12 5v14"/>', home: '<path d="M4.500 12a7.500 7.500 0 102.400-5.500M4.500 4v4.500H9"/>' };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), say = v => { const s = Math.abs(v) >= 1e5 || (v && Math.abs(v) < 1e-3) ? v.toPrecision(3) : String(+v.toFixed(3)); return s.replace('-', '−'); };
@@ -37,7 +39,7 @@ export function mountTools(host, controls) {
       home.hidden = !q.view; eye.setAttribute('aria-pressed', look === q.key); bar.hidden = false; const w = bar.offsetWidth, h = bar.offsetHeight; put(bar, f, clamp(b.x + b.w - w, f.r.left + 6, f.r.right - w - 6), clamp(b.y - h - 6, f.r.top + 6, f.r.bottom - h - 6));
       if (mouse && !act?.moving && mouse.x >= b.x && mouse.x <= b.x + b.w && mouse.y >= b.y && mouse.y <= b.y + b.h) trace(q, b, f);
     } else bar.hidden = true;
-    sliders(list, f); choices(f);
+    sliders(list, f); choices(f); offers.paint(f);
   }
   /** The dot on the nearest curve. It jumps to the special points: crossings, turning points and meetings. */
   function trace(q, b, f) {
@@ -82,6 +84,7 @@ export function mountTools(host, controls) {
     pick.hidden = false; const b = on(f, sel.box), w = pick.offsetWidth, h = pick.offsetHeight, y = b.y + b.h + 14; put(pick, f, clamp(b.x + b.w / 2 - w / 2, f.r.left + 6, f.r.right - w - 6), y + h > f.r.bottom - 6 ? b.y - h - 14 : y);
   }
 
+  const offers = mountOffers({ layer, controls, on, put, later, root, win, mouse: () => mouse });
   const track = e => { const into = e.composedPath(), over = into.includes(root()) || !!act; mouse = { x: e.clientX, y: e.clientY, over, down: e.type === 'pointerdown' ? !into.includes(layer) : e.type === 'pointerup' || e.type === 'pointercancel' ? false : e.buttons ? mouse?.down : false }; if (e.type === 'pointerdown' && look && !into.includes(layer)) look = null; later(); };
   const esc = e => { if (e.key === 'Escape' && look) { look = null; later(); } }; const types = ['pointermove', 'pointerdown', 'pointerup', 'pointercancel']; for (const t of types) win.addEventListener(t, track, { capture: true, passive: true }); win.addEventListener('keydown', esc, true);
   // Moving or zooming the board is not announced, so look again while something is showing.
@@ -89,7 +92,7 @@ export function mountTools(host, controls) {
   function follow() { steps = 14; const go = () => { if (dead) return; paint(); if (--steps > 0) win.requestAnimationFrame(go); }; go(); }
   for (const e of [win]) e.addEventListener('wheel', later, { capture: true, passive: true });
   return {
-    update(s) { sel = s.on ? s.selection : null; if (!sel) built = ''; cache.clear(); later(); },
-    remove() { if (act) finish(); dead = true; win.clearTimeout(fade); win.clearInterval(beat); for (const t of types) win.removeEventListener(t, track, true); win.removeEventListener('keydown', esc, true); win.removeEventListener('wheel', later, true); layer.remove(); },
+    update(s) { sel = s.on ? s.selection : null; if (!sel) built = ''; cache.clear(); if (g()) controls().offers.show(); offers.update(s); later(); },
+    remove() { if (act) finish(); dead = true; offers.remove(); win.clearTimeout(fade); win.clearInterval(beat); for (const t of types) win.removeEventListener(t, track, true); win.removeEventListener('keydown', esc, true); win.removeEventListener('wheel', later, true); layer.remove(); },
   };
 }

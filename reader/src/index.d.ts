@@ -15,6 +15,8 @@ export type Samples = Record<string, [number, number][][][]>;
 export interface Reader {
   labels: string[];
   classify(strokes: Stroke[]): Guess[];
+  /** Every symbol it was trained on. */
+  labels: string[];
   /** Single symbols, without looking at the whole line. */
   read(strokes: Stroke[]): ReadSymbol[];
   /** Reads whole maths and settles doubtful symbols by what makes sense together. Best for most uses. */
@@ -68,7 +70,7 @@ export interface Writer {
   /** Remembers how this person writes, from the symbols understand() was sure about. Returns how many were new. */
   learn(symbols: ReadSymbol[], strokes: Stroke[]): number;
   /** Pen strokes for any tree. x is the left edge, y the writing line, size the height of a digit. Null if a symbol has no known shape. */
-  draw(tree: Tree, options?: { x?: number; y?: number; size?: number; seed?: number }): Ink | null;
+  draw(tree: Tree, options?: { x?: number; y?: number; size?: number; seed?: number; /** 0 writes evenly (default), 1 as loosely as people do. */ loose?: number; /** Draw all symbols, or these, with clean starter shapes. */ plain?: true | Set<string> | null }): Ink | null;
   /** Writes answers beside or below their lines. One entry per line, null when there is no answer or no room. */
   answers(page: { symbols: ReadSymbol[]; lines: Line[] }, solved: (Solved | null)[], board?: { width?: number; height?: number; left?: number; view?: { x: number; y: number; w: number; h: number }; avoid?: { x: number; y: number; w: number; h: number }[] }): (Written | null)[];
   readonly known: string[];
@@ -76,7 +78,7 @@ export interface Writer {
   importSamples(samples: Samples): Writer;
   forget(): void;
 }
-export function createWriter(options?: { samples?: Samples }): Writer;
+export function createWriter(options?: { samples?: Samples; /** How clearly strokes show a symbol, 0 to 1, or null if unknown. Unclear samples are not used. */ judge?: ((label: string, strokes: [number, number][][]) => number | null) | null }): Writer;
 
 /** One graphable line. Treat it as a sealed parcel from curves() to sketch(). */
 export interface Shape { v?: string; wave?: boolean; side?: '<' | '>' | '≤' | '≥' | null; loose?: boolean; f?: unknown; F?: unknown }

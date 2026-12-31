@@ -29,7 +29,9 @@ export function createBoard(host, options = {}) {
   host.classList.add('ink-board'); if (!host.hasAttribute('tabindex')) host.tabIndex = 0; host.append(canvas); addStyle(host, CSS); canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', 'Whiteboard for handwritten maths');
   let ink = [], ours = new Map(), past = [], future = [], selected = new Set(), cam = { x: 0, y: 0, z: 1 }, tool = o.tool, W = 0, H = 0, frame = 0, free = 0, dead = false, penSeen = false, act = null, robot = null; const subs = new Set(), touch = new Map(), changed = new Set();
   const now = () => performance.now(), draw = () => { if (!frame && !dead) frame = requestAnimationFrame(paint); }, tell = () => { for (const f of [...subs]) f(); for (const f of changed) f(); sync(); draw(); };
-  const set = (next, note = true) => { if (note) { past.push(ink); if (past.length > 200) past.shift(); future = []; } ink = next; const ids = new Set(ink.map(s => s.id)); selected = new Set([...selected].filter(i => ids.has(i))); if (o.saveKey) try { localStorage.setItem(o.saveKey, JSON.stringify(ink.map(({ points, color, width }) => ({ points: points.map(p => p.map(v => +v.toFixed(2))), color, width })))); } catch {} tell(); };
+  const set = (next, note = true) => { if (note) { past.push(ink); if (past.length > 200) past.shift(); future = []; } ink = next; const ids = new Set(ink.map(s => s.id)); selected = new Set([...selected].filter(i => ids.has(i))); save(); tell(); };
+  /** The ink, and the answers that were accepted. */
+  const save = () => { if (o.saveKey) try { const at = new Map(ink.map((s, i) => [s.id, i])); localStorage.setItem(o.saveKey, JSON.stringify([...ink.map(({ points, color, width }) => ({ points: points.map(p => p.map(v => +v.toFixed(2))), color, width })), ...[...ours.values()].filter(s => !s.hidden).map(s => ({ kept: { ...s, born: 0, time: 1, data: { ...s.data, of: s.data.of.map(i => at.get(i)).filter(i => i !== undefined) } } }))])); } catch {} };
   const make = (points, more) => ({ id: name(), v: 1, points, color: null, width: o.width, ...more });
   const world = e => { const r = canvas.getBoundingClientRect(), k = r.width / (W || 1) || 1; return [(e.clientX - r.left) / k / cam.z + cam.x, (e.clientY - r.top) / k / cam.z + cam.y]; };
 
@@ -74,14 +76,15 @@ export function createBoard(host, options = {}) {
     ink: () => ink.map(s => ({ id: s.id, version: s.v, points: s.points.map(p => [p[0], p[1]]) })), version: () => ink.map(s => s.id + s.v).join(), ours: () => [...ours.values()].map(s => ({ id: s.id, box: s.box, data: s.data })), others: () => [], selected: () => [...selected],
     skin: () => o.graphColors ? { ...PLAIN, live: { colors: o.graphColors } } : PLAIN, busy: () => !!act || !!robot, view: () => ({ zoom: cam.z, x: cam.x, y: cam.y, w: (W || host.clientWidth) / cam.z, h: (H || host.clientHeight) / cam.z }), watch: f => { subs.add(f); return () => subs.delete(f); },
     hide(id, on) { const s = ours.get(id); if (s) { ours.set(id, { ...s, hidden: on }); draw(); } },
-    change(add, gone) {
-      for (const id of gone) ours.delete(id); const quick = still(); let t = Math.max(now(), free);
+    pen: like => ({ color: o.answer, width: like.map(i => ink.find(s => s.id === i)?.width ?? o.width).sort((p, q) => p - q)[like.length >> 1] ?? o.width }),
+    change(add, gone, { undo: noted = false } = {}) {
+      for (const id of gone) ours.delete(id); const quick = still() || add.some(a => a.drawn), came = []; let t = Math.max(now(), free);
       for (const a of add) {
-        const id = name();
+        const id = name(); came.push(id);
         if (a.kind === 'answer') { const w = a.like.map(i => ink.find(s => s.id === i)?.width ?? o.width).sort((p, q) => p - q), time = quick ? 1 : Math.max(70, Math.min(420, length(a.points) * cam.z * 2.4)); ours.set(id, { id, kind: 'answer', points: a.points, box: boxOf(a.points), group: a.group, width: w[w.length >> 1] ?? o.width, data: a.data, born: quick ? 0 : t, time }); t += time + 45; if (a.last) t += 60; }
         else ours.set(id, { id, kind: 'graph', box: a.box, w: a.width, h: a.height, shapes: shapesOf(a.svg), data: a.data, born: quick ? 0 : now(), time: quick || [...gone].length ? 1 : 1300 });
       }
-      free = t; draw();
+      free = t; if (noted && came.length) { past.push({ came: came.map(i => ours.get(i)) }); future = []; sync(); } save(); draw();
     },
   };
   const panel = o.panel ? (() => { const d = document.createElement('div'); d.className = 'ink-panel'; host.append(d); return mountPanel(d, () => maths); })() : null;
@@ -100,7 +103,7 @@ export function createBoard(host, options = {}) {
 
   // ---- the person's hand ----
   const wipe = p => { const r = 9 / cam.z, hit = ink.filter(s => inside(p, boxOf(s.points), r) && touches(p, s.points, r)); if (hit.length) { if (!act.noted) { past.push(ink); future = []; act.noted = true; } const ids = new Set(hit.map(s => s.id)); ink = ink.filter(s => !ids.has(s.id)); } let any = hit.length > 0;
-    for (const s of [...ours.values()]) if (s.kind === 'graph' ? inside(p, s.box) : inside(p, s.box, r) && touches(p, s.points, r)) { any = true; for (const q of [...ours.values()]) if (q === s || (s.group && q.group === s.group)) ours.delete(q.id); } if (any) draw(); };
+    for (const s of [...ours.values()]) if (s.kind === 'graph' ? inside(p, s.box) : inside(p, s.box, r) && touches(p, s.points, r)) { any = true; for (const q of [...ours.values()]) if (q === s || (s.group && q.group === s.group)) ours.delete(q.id); } if (any) { save(); draw(); } };
   const start = e => {
     still_ = false;
     if (e.button > 1) return; o.onStart?.(); if (robot) return; if (e.pointerType === 'pen') penSeen = true; if (o.keys) host.focus({ preventScroll: true }); try { canvas.setPointerCapture(e.pointerId); } catch {}
@@ -120,12 +123,13 @@ export function createBoard(host, options = {}) {
     draw();
   };
   const stop = e => {
-    touch.delete(e.pointerId); const a = act; if (!a || (a.pinch && touch.size)) return; act = null; if (a.points) set([...ink, make(a.points)]); else if (a.noted) set(ink, false); else if (a.moved) { const next = ink; ink = a.from; set(next); } else if (a.box) { const b = a.box; selected = new Set(ink.filter(s => { const q = boxOf(s.points); return inside([q.x, q.y], b) && inside([q.x + q.w, q.y + q.h], b); }).map(s => s.id)); tell(); } draw();
+    touch.delete(e.pointerId); const a = act; if (!a || (a.pinch && touch.size)) return; act = null; if (a.carry) save(); if (a.points) set([...ink, make(a.points)]); else if (a.noted) set(ink, false); else if (a.moved) { const next = ink; ink = a.from; set(next); } else if (a.box) { const b = a.box; selected = new Set(ink.filter(s => { const q = boxOf(s.points); return inside([q.x, q.y], b) && inside([q.x + q.w, q.y + q.h], b); }).map(s => s.id)); tell(); } draw();
   };
   const cancel = e => { touch.delete(e.pointerId); if (act?.noted) set(ink, false); else if (act?.moved) ink = act.from; act = null; draw(); };
   function zoomAt(f, X, Y) { const r = canvas.getBoundingClientRect(), x = X - r.left, y = Y - r.top, z = Math.max(.15, Math.min(6, cam.z * f)); cam = { x: cam.x + x / cam.z - x / z, y: cam.y + y / cam.z - y / z, z }; draw(); }
   const wheel = e => { if (!o.wheel) return; still_ = false; e.preventDefault(); if (e.ctrlKey || e.metaKey) zoomAt(Math.exp(-Math.max(-40, Math.min(40, e.deltaY)) * .01), e.clientX, e.clientY); else { cam = { ...cam, x: cam.x + e.deltaX / cam.z, y: cam.y + e.deltaY / cam.z }; draw(); } };
-  const undo = () => { if (!past.length || robot) return; future.push(ink); const p = past.pop(); set(p, false); }, redo = () => { if (!future.length || robot) return; past.push(ink); set(future.pop(), false); };
+  // A step is the ink before it, or the answer that was accepted.
+  const undo = () => { if (!past.length || robot) return; const p = past.pop(); if (p.all) { future.push({ again: true }); ours = p.all; set(p.ink, false); return; } if (p.came) { future.push(p); for (const s of p.came) ours.delete(s.id); save(); sync(); draw(); return; } future.push(ink); set(p, false); }, redo = () => { if (!future.length || robot) return; const p = future.pop(); if (p.again) { const f = future; api.clear(); future = f; sync(); return; } if (p.came) { past.push(p); for (const s of p.came) ours.set(s.id, s); save(); sync(); draw(); return; } past.push(ink); set(p, false); };
   const remove = () => { if (selected.size) set(ink.filter(s => !selected.has(s.id))); };
   const key = e => { if (!o.keys || e.composedPath().some(n => n.tagName === 'INPUT')) return; const k = e.key.toLowerCase(), cmd = e.metaKey || e.ctrlKey; if (cmd && k === 'z') { e.shiftKey ? redo() : undo(); } else if (cmd && k === 'y') redo(); else if (!cmd && (k === 'backspace' || k === 'delete')) remove(); else if (!cmd && !e.altKey) { const t = TOOLS.find(t => t[2].toLowerCase() === k); if (!t) return; pick(t[0]); } else return; e.preventDefault(); e.stopPropagation(); };
   canvas.addEventListener('pointerdown', start); canvas.addEventListener('pointermove', move); canvas.addEventListener('pointerup', stop); canvas.addEventListener('pointercancel', cancel); canvas.addEventListener('wheel', wheel, { passive: false }); host.addEventListener('keydown', key);
@@ -133,7 +137,7 @@ export function createBoard(host, options = {}) {
   // ---- buttons ----
   const buttons = {}; let bar = null;
   const pick = t => { tool = t; o.onTool?.(t); canvas.style.cursor = { pen: 'crosshair', eraser: 'cell', select: 'default', hand: 'grab' }[t]; if (t !== 'select' && selected.size) { selected = new Set(); tell(); } sync(); };
-  const sync = () => { for (const [t] of TOOLS) buttons[t]?.setAttribute('aria-pressed', t === tool); if (buttons.undo) { buttons.undo.disabled = !past.length; buttons.redo.disabled = !future.length; buttons.clear.disabled = buttons.fit.disabled = !ink.length; } };
+  const sync = () => { for (const [t] of TOOLS) buttons[t]?.setAttribute('aria-pressed', t === tool); if (buttons.undo) { buttons.undo.disabled = !past.length; buttons.redo.disabled = !future.length; buttons.clear.disabled = buttons.fit.disabled = !ink.length && !ours.size; } };
   if (o.toolbar) { bar = document.createElement('div'); bar.className = 'ink-bar'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Drawing tools');
     const add = (id, label, act) => { const b = document.createElement('button'); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label); setHTML(b, `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[id]}</svg>`, label[0]); b.onclick = act; buttons[id] = b; bar.append(b); }, gap = () => bar.append(document.createElement('i'));
     for (const [t, label, k] of TOOLS) add(t, `${o.labels?.[t] ?? label} (${k})`, () => pick(t)); add('fit', 'Show everything', () => fit()); gap(); add('undo', 'Undo', undo); add('redo', 'Redo', redo); add('clear', 'Clear the board', () => api.clear()); if (o.onClose) { gap(); add('close', 'Close', o.onClose); } host.append(bar); }
@@ -143,7 +147,7 @@ export function createBoard(host, options = {}) {
     host, canvas, maths, undo, redo, setTool: pick, get tool() { return tool; }, get ink() { return ink; }, get camera() { return { ...cam }; }, setCamera(c) { still_ = false; cam = { ...cam, ...c }; draw(); }, fit,
     /** Changes colours, for example for a dark page. Ink drawn in the default colour follows. */
     setColors(c) { Object.assign(o, c); draw(); },
-    clear() { if (ink.length) set([]); },
+    clear() { if (!ink.length && !ours.size) return; past.push({ all: ours, ink }); future = []; ours = new Map(); set([], false); },
     /** Calls back whenever the person's ink changes. Returns a function that stops it. */
     onChange(f) { changed.add(f); return () => changed.delete(f); },
     /** Writes strokes as if by hand, one after another. Resolves when done; false if it was interrupted. */
@@ -157,7 +161,7 @@ export function createBoard(host, options = {}) {
     /** Boxes of the answers and graphs. */
     answers: () => [...ours.values()].map(s => ({ ...s.box, kind: s.kind })),
     toJSON: () => ink.map(({ points, color, width }) => ({ points, color, width })),
-    load(list) { past = []; future = []; ours.clear(); still_ = true; set(list.map(s => make(s.points, { color: s.color ?? null, width: s.width ?? o.width })), false); tidy(); maths.refresh(); tidy(); },
+    load(list) { past = []; future = []; ours = new Map(); still_ = true; const strokes = list.filter(s => !s.kept).map(s => make(s.points, { color: s.color ?? null, width: s.width ?? o.width })); for (const { kept: s } of list) if (s) ours.set(s.id, { ...s, data: { ...s.data, of: s.data.of.map(i => strokes[i]?.id).filter(Boolean) } }); set(strokes, false); tidy(); maths.refresh(); tidy(); },
     /** A picture of everything on the board. */
     toPNG(scale = 2) { const b = [...ink.map(s => boxOf(s.points)), ...[...ours.values()].map(s => s.box)]; if (!b.length) return Promise.resolve(null); const x = Math.min(...b.map(q => q.x)) - 24, y = Math.min(...b.map(q => q.y)) - 24, w = Math.max(...b.map(q => q.x + q.w)) + 24 - x, h = Math.max(...b.map(q => q.y + q.h)) + 24 - y, c = document.createElement('canvas'); c.width = w * scale; c.height = h * scale; const was = selected; selected = new Set(); const k = c.getContext('2d'); k.fillStyle = o.paper === 'transparent' ? '#fff' : o.paper; k.fillRect(0, 0, c.width, c.height); k.setTransform(scale, 0, 0, scale, -x * scale, -y * scale); withContext(k, () => scene(Infinity, x, y, w, h)); selected = was; return new Promise(z => c.toBlob(z, 'image/png')); },
     destroy() { dead = true; cancelAnimationFrame(frame); maths.stop(); panel?.remove(); bar?.remove(); watch.disconnect(); canvas.remove(); host.removeEventListener('keydown', key); host.classList.remove('ink-board'); },

@@ -2,6 +2,8 @@
 
 Write maths by hand on a whiteboard. It reads it, solves it, draws graphs, and writes the answer back in your own handwriting.
 
+Answers appear as a faint suggestion after you pause. Press Tab to keep one, Esc to leave it, or tap the tick on a tablet.
+
 - Runs on the device. No server, no API key, no account, no tracking.
 - No dependencies. About 260 KB compressed, with the handwriting model inside.
 - Works with Excalidraw, tldraw, its own canvas whiteboard, or any board that can give you lists of points.

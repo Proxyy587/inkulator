@@ -40,8 +40,9 @@ function adapter(editor, color) {
     },
     menus: () => { const root = editor.getContainer?.(); return { root, list: root?.querySelectorAll?.('.tlui-style-panel__wrapper, .tlui-menu-zone, .tlui-main-toolbar__inner, .tlui-toolbar__inner, .mi-open') ?? [] }; },
     hide(id, on) { const s = editor.getShape(id); if (s) quiet(() => editor.updateShapes([{ id, type: s.type, opacity: on ? 0 : 1 }])); },
-    change(add, gone) {
-      quiet(() => {
+    pen: like => { const s = like.map(i => editor.getShape(i)).filter(Boolean), at = s[s.length >> 1], dark = editor.user?.getIsDarkMode?.(); return { color: color === 'blue' ? (dark ? '#4f72fc' : '#4465e9') : 'currentColor', width: ({ s: 2, m: 3.5, l: 5, xl: 10 }[at?.props.size] ?? 3.5) * 1.15 * (at?.props.scale ?? 1) }; },
+    change(add, gone, { undo = false } = {}) {
+      if (undo) editor.markHistoryStoppingPoint?.('answer'); (undo ? f => editor.run(f, { ignoreShapeLock: true }) : quiet)(() => {
         const here = assets(), old = [...gone].filter(id => editor.getShape(id)); if (old.length) editor.deleteShapes(old);
         for (const a of add) {
           const id = 'shape:' + name(), meta = { [TAG]: { ...a.data, self: id, group: a.group ?? null } };

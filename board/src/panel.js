@@ -1,4 +1,4 @@
-// One button beside the board's own buttons. It opens a small box with the line you are on, its answer, and two switches.
+// One button beside the board's own buttons. It opens a small box with the line you are on, its answer, and a few choices.
 import { addStyle, button, keepIn, make, setHTML } from './dom.js'; import { mountTools } from './tools.js';
 export { addStyle, setHTML };
 
@@ -12,15 +12,20 @@ const CSS = `.mi,.mt{--mi-bg:var(--island-bg-color,var(--tl-color-panel,var(--in
 .mi .mi-pop{position:absolute;right:0;bottom:calc(100% + 8px);width:min(280px,calc(100vw - 24px));padding:6px;border-radius:var(--mi-round);background:var(--mi-bg);box-shadow:var(--mi-shadow)}.mi .mi-now{padding:6px 8px 10px;border-bottom:1px solid var(--mi-line);margin-bottom:6px;overflow-wrap:anywhere}
 .mi .mi-line,.mi .mi-a{overflow-x:auto;overflow-y:hidden;padding:2px 0}.mi .mi-a{font-size:1.1em}.mi .mi-a small{font-size:13px;opacity:.75}.mi math{display:inline math;font-size:18px;font-family:"STIX Two Math","Cambria Math","Noto Sans Math",math;line-height:1.35}.mi .mi-n{font-size:13px;opacity:.85;margin-top:4px}
 .mi label{display:flex;align-items:center;justify-content:space-between;gap:12px;height:34px;padding:0 8px;border-radius:calc(var(--mi-round) - 3px);cursor:pointer}.mi label:hover{background:var(--mi-hover)}.mi input[type=checkbox]{all:unset;box-sizing:border-box;width:30px;height:18px;border-radius:9px;background:color-mix(in srgb,currentColor 28%,transparent);position:relative;cursor:pointer}.mi input[type=checkbox]::after{content:'';position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff}.mi input[type=checkbox]:checked{background:var(--mi-main)}.mi input[type=checkbox]:checked::after{left:14px}
+.mi .mi-pace{padding:6px 8px 4px}.mi .mi-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;margin-top:6px;padding:2px;border-radius:calc(var(--mi-round) - 2px);background:var(--mi-hover)}.mi .mi-seg button{height:26px;font-size:13px;transition:background .16s}.mi .mi-seg button[aria-checked=true]{background:var(--mi-bg);box-shadow:0 0 0 1px var(--mi-line)}
+.mi .mi-pop{transform-origin:100% 100%;transition:opacity .14s ease-out,scale .22s cubic-bezier(.2,.9,.3,1.08),display .14s allow-discrete}.mi .mi-pop[hidden]{opacity:0;scale:.96}@starting-style{.mi .mi-pop{opacity:0;scale:.96}}.mi .mi-open{transition:scale .16s cubic-bezier(.2,.9,.3,1)}.mi .mi-open:active{scale:.94}.mi input[type=checkbox],.mi input[type=checkbox]::after{transition:background .18s,left .22s cubic-bezier(.3,1.2,.4,1)}@media(prefers-reduced-motion:reduce){.mi *,.mi *::after,.mt *{transition:none!important}}
 .mi .mi-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}`;
 const ICON = '<path d="M3 13.500l2-1 3.200 6.500L12 5h9"/><path d="M13.500 11l5 6.500M18.500 11l-5 6.500"/>';
 
 /** Returns { update, remove }. Pass update as attachMaths' onUpdate. The host only has to be inside the board's element: the button finds its own place. */
 export function mountPanel(host, controls) {
   const doc = host.ownerDocument, box = make('div', 'mi'), pop = make('div', 'mi-pop'), now = make('div', 'mi-now'), heard = make('div', 'mi-sr'); heard.setAttribute('aria-live', 'polite'); pop.hidden = true; pop.setAttribute('role', 'group'); pop.setAttribute('aria-label', 'Maths');
-  const tick = (text, fn) => { const l = make('label', '', text), i = make('input'); i.type = 'checkbox'; i.setAttribute('role', 'switch'); i.onchange = () => fn(i.checked); l.append(i); return [l, i]; }, [onL, on] = tick('Solve as I write', v => controls().setOn(v)), [degL, deg] = tick('Angles in degrees', v => controls().setDegrees(v));
+  const tick = (text, fn) => { const l = make('label', '', text), i = make('input'); i.type = 'checkbox'; i.setAttribute('role', 'switch'); i.onchange = () => fn(i.checked); l.append(i); return [l, i]; }, [degL, deg] = tick('Angles in degrees', v => controls().setDegrees(v));
   const open = button('Maths', ICON, () => show(pop.hidden)), show = v => { pop.hidden = !v; open.setAttribute('aria-expanded', v); if (v) { seen = said; open.classList.remove('news'); } }; open.classList.add('mi-open'); open.setAttribute('aria-expanded', 'false');
-  pop.append(now, onL, degL); box.append(open, pop, heard); keepIn(box); host.append(box); addStyle(host, CSS); const tools = mountTools(host, controls); let said = '', seen = '', last = null;
+  /** A few choices side by side, of which one is on. */
+  const choose = (title, list, act) => { const row = make('div', 'mi-pace', title), seg = make('div', 'mi-seg'), all = {}; seg.setAttribute('role', 'radiogroup'); seg.setAttribute('aria-label', title); for (const [k, t, long] of list) { const b = all[k] = button(long, '', () => act(k)); b.textContent = t; b.setAttribute('role', 'radio'); seg.append(b); } row.append(seg); return [row, k => { for (const q in all) all[q].setAttribute('aria-checked', q === k); }]; };
+  const [modeL, mode] = choose('As I write, show', [['answer', 'Answers', 'Show the answer faintly; Tab keeps it'], ['button', 'Buttons', 'Show a Solve or Graph button'], ['off', 'Nothing', 'Stop reading maths']], k => { const m = controls(); if (k !== 'off') m.setAsk(k === 'answer'); m.setOn(k !== 'off'); }), [paceL, pace] = choose('Wait before showing', [['short', 'Short', 'Short wait'], ['normal', 'Normal', 'Normal wait'], ['long', 'Long', 'Long wait']], k => controls().setPace(k));
+  pop.append(now, modeL, paceL, degL); box.append(open, pop, heard); keepIn(box); host.append(box); addStyle(host, CSS); const tools = mountTools(host, controls); let said = '', seen = '', last = null;
   const away = e => { if (!pop.hidden && !e.composedPath().includes(box)) show(false); }, esc = e => { if (e.key === 'Escape' && !pop.hidden) { show(false); open.focus(); e.stopPropagation(); } }; doc.addEventListener('pointerdown', away, true); box.addEventListener('keydown', esc);
 
   /** Beside the board's own help button, or in the corner, above anything that is already there. */
@@ -35,7 +40,7 @@ export function mountPanel(host, controls) {
   const eye = globalThis.ResizeObserver ? new ResizeObserver(dock) : null; eye?.observe(host.parentElement ?? host); dock(); const again = [100, 600, 2000].map(t => setTimeout(dock, t));      // the board's own buttons may arrive later
 
   function update(s) {
-    dock(); tools.update(s); on.checked = s.on; deg.checked = s.degrees; box.classList.toggle('off', !s.on); degL.hidden = !s.on || !(s.degrees || s.lines.some(l => /sin|cos|tan|sec|csc|cot/.test(l.text)));
+    dock(); tools.update(s); deg.checked = s.degrees; mode(!s.on ? 'off' : s.ask ? 'answer' : 'button'); pace(s.pace); paceL.hidden = !s.on; box.classList.toggle('off', !s.on); degL.hidden = !s.on || !(s.degrees || s.lines.some(l => /sin|cos|tan|sec|csc|cot/.test(l.text)));
     const chosen = s.selection && s.lines.find(l => l.symbols.some(y => y.ids.some(i => s.selection.key.split(',').includes(String(i))))), l = !s.on ? null : chosen ?? s.lines[s.latest] ?? s.lines.at(-1), key = s.on + JSON.stringify(l ? [l.mathml, l.answers, l.note, l.right] : null); if (key === last) return; last = key;
     if (!l) { now.replaceChildren(make('div', 'mi-n', s.on ? 'Write something like 3x + 5 = 20. If a symbol is read wrongly, select it and choose the right one.' : 'Solving is off.')); return; }
     const line = make('div', 'mi-line'); setHTML(line, l.mathml, l.text); now.replaceChildren(line);

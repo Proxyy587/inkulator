@@ -233,6 +233,8 @@ export function createReader({ model = defaultModel, samples = {}, minDot = 6, t
     labels: [...model.labels.filter(l => l !== 'junk'), '.'],
 
     /** Which single symbol is this? */
+    /** Every symbol it was trained on. */
+    labels: model.labels.filter(l => l !== 'junk'),
     classify: strokes => classify(strokes.map(toPoints).filter(s => s.length)).list.slice(0, 5),
 
     /** Finds every symbol in a set of strokes, in left-to-right order. */

@@ -10,14 +10,23 @@ export interface MathsLine {
   symbols: { label: string; confidence: number; ids: (string | number)[] }[];
 }
 export interface MathsState {
-  on: boolean; degrees: boolean; lines: MathsLine[];
+  on: boolean; degrees: boolean; ask: boolean; pace: Pace;
+  /** Answers and graphs that are ready and wait for a yes. Empty unless something shows them, as mountPanel does. */
+  offers: Offer[];
+  lines: MathsLine[];
   /** Set while the person has ink selected. guesses is empty when it is too much for one symbol. */
   selection: { key: string; box: Box; guesses: string[] } | null;
   /** Which line has the newest ink, or -1. */
   latest: number;
   taught: string[]; hand: string[];
 }
+export type Pace = 'short' | 'normal' | 'long';
+export interface Offer { key: string; kind: 'answer' | 'graph'; box: Box; /** Ids of the ink it belongs to. */ of: (string | number)[]; /** Where its line ends. */ near: { x: number; y: number }; strokes?: Point[][]; svg?: string }
 export interface MathsOptions {
+  /** With mountPanel: true (default) shows the answer faintly, false shows a Solve or Graph button. Nothing is written without a yes. The person's own choice in the menu wins. */
+  ask?: boolean;
+  /** How long to pause before an answer comes. It also follows the person's writing rhythm. Default 'normal'. */
+  pace?: Pace;
   degrees?: boolean; on?: boolean; graphs?: boolean;
   /** Milliseconds to wait after the pen stops. Default 350. */
   delay?: number;
@@ -32,7 +41,9 @@ export interface MathsOptions {
 export interface Maths {
   readonly state: MathsState;
   setOn(on: boolean): void;
-  setDegrees(degrees: boolean): void;
+  setDegrees(degrees: boolean): void; setAsk(ask: boolean): void; setPace(pace: Pace): void;
+  /** For showing suggestions yourself. mountPanel already does. Call show() once; without it answers are written straight away. */
+  readonly offers: { show(): void; accept(key: string): boolean; dismiss(key: string): boolean };
   /** Says what the selected ink is. False when nothing is selected. */
   teach(label: string): boolean;
   forget(): void; refresh(): void; stop(): void;
@@ -77,8 +88,10 @@ export interface Board {
   /** The board's own menus, so graphs are not placed under them. */
   menus?(): { root?: Element | null; list?: Iterable<Element> };
   watch(changed: () => void): () => void;
-  /** Add and remove without touching the person's undo history. */
-  change(add: Addition[], gone: Set<string>): void;
+  /** The pen a suggestion for these strokes should be drawn with, in board units. */
+  pen?(like: (string | number)[]): { color: string; width: number };
+  /** Add and remove without touching the person's undo history, unless `undo` is true: the person just accepted this. */
+  change(add: (Addition & { /** Already shown stroke by stroke. */ drawn?: boolean })[], gone: Set<string>, how?: { undo?: boolean }): void;
 }
 export function attach(board: Board, options?: MathsOptions): Maths;
 /** One button beside the board's own buttons, the graph controls, and the choices for a wrongly read symbol. Put `host` directly inside the board's element; the button finds its own place. */

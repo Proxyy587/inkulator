@@ -15,16 +15,24 @@ const right = b => b.x + b.w, low = b => b.y + b.h, middle = a => [...a].sort((p
 const overlap = (a, b, pad = 0) => a.x < right(b) + pad && right(a) > b.x - pad && a.y < low(b) + pad && low(a) > b.y - pad;
 const boxOf = g => bounds(g);
 
-export function createWriter({ samples = {} } = {}) {
+/** judge(label, strokes) says how clearly strokes show that symbol, 0 to 1, or null if it cannot tell. Samples that are hard to read are then never used. */
+export function createWriter({ samples = {}, judge = null } = {}) {
+  const marks = new WeakMap(), clear = (l, g) => { if (!judge) return 1; if (!marks.has(g)) marks.set(g, judge(l, g) ?? 1); return marks.get(g); };
+  let free = 0;    // 0 writes evenly, 1 as loosely as people do
+  let neat = null; // symbols to draw with the clean starter shapes, or true for all
+  /** The person's own samples of a symbol that anyone could read, the clearest first. */
+  const good = l => neat === true || neat?.has(l) ? [] : (mine.get(l) ?? []).filter(g => clear(l, g) >= (free && l !== '1' ? .6 : .85)).sort((a, b) => clear(l, b) - clear(l, a)).slice(0, free ? 5 : 2);
   const mine = new Map(), seen = new Map(), written = new Map();
   let lean = 0;
 
   // ---- The person's own symbols ----
   function add(label, strokes) {
+    // A symbol from a slanted line is kept at the angle at which it is easiest to read.
+    if (judge && !FLAT.includes(label)) { let top = clear(label, strokes) + .02; const from = strokes; for (const a of [-.2, -.1, .1, .2]) { const g = map(from, p => [p[0] * Math.cos(a) - p[1] * Math.sin(a), p[0] * Math.sin(a) + p[1] * Math.cos(a)]), c = clear(label, g); if (c > top) { top = c; strokes = g; } } }
     const b = boxOf(strokes), k = 100 / Math.max(b.w, b.h, 1e-6);
     if (b.w + b.h === 0) return;
     const list = mine.get(label) ?? []; list.push(strokes.map(s => even(s, Math.min(40, Math.max(2, s.length))).map(p => [+((p[0] - b.x) * k).toFixed(1), +((p[1] - b.y) * k).toFixed(1)])));
-    mine.set(label, list.slice(-KEEP)); tilt(); return list.at(-1);
+    mine.set(label, list.length > KEEP && judge ? [...list].sort((a, b) => clear(label, b) - clear(label, a)).slice(0, KEEP) : list.slice(-KEEP)); tilt(); return list.at(-1);
   }
   function tilt() {
     // How far do their upright lines lean?
@@ -52,10 +60,10 @@ export function createWriter({ samples = {} } = {}) {
   }
 
   // ---- One symbol ----
-  const has = l => mine.has(l);
+  const has = l => good(l).length > 0;
   /** Shapes the person never wrote, built from ones they did: C from c, = from two dashes. */
   function borrowed(l, pick) {
-    const from = f => has(f) ? pick(mine.get(f)) : null, dash = () => from('-');
+    const from = f => has(f) ? pick(good(f)) : null, dash = () => from('-');
     if (l === '×') return from('x'); if ('CKPSUVWXYZ'.includes(l) && has(l.toLowerCase()) && !'PY'.includes(l)) return from(l.toLowerCase());
     if (l === 'o') { const z = from('0'); return z?.length === 1 ? z : null; }
     if (l === '=' && has('-')) return [...dash(), ...move(dash(), 0, 55)];
@@ -66,19 +74,25 @@ export function createWriter({ samples = {} } = {}) {
   const drawable = l => has(l) || l in GLYPHS || l in EXTRA || (l === '×' && 'x' in GLYPHS);
   function shape(l, rnd) {
     const pick = a => a[Math.floor(rnd() * a.length)];
-    let g = has(l) ? pick(mine.get(l)) : borrowed(l, pick);
+    let g = has(l) ? pick(good(l)) : borrowed(l, pick);
     if (!g) {
-      const spec = (GLYPHS[l] ?? EXTRA[l] ?? (l === '×' ? GLYPHS.x : null))?.[0]; if (!spec) throw new Error('no shape for ' + l);
-      const wob = () => (rnd() - .5) * 4;
+      const list = (GLYPHS[l] ?? EXTRA[l] ?? (l === '×' ? GLYPHS.x : null));
+      if (!list) throw new Error('no shape for ' + l); const first = l === '1' ? 1 : 0, spec = free && !(neat === true || neat?.has(l)) ? pick(l === '1' ? [list[1], list[1], list[3] ?? list[1]] : list.slice(0, 3)) : list[first];
+      const wob = () => (rnd() - .5) * (4 + 5 * free * (FLAT.includes(l) ? .6 : 1));
       g = spec.split('|').map(s => curve(s.split(' ').map(t => { const [x, y] = t.replace('!', '').split(',').map(Number); return [x + wob(), y + wob(), t.endsWith('!')]; })));
       if (!FLAT.includes(l)) g = map(g, p => [p[0] - lean * p[1], p[1]]);
+    }
+    if (free) {
+      // Nobody writes the same symbol twice: a little turn, slant and stretch each time, and a slow drift along the line.
+      const n = () => (rnd() + rnd() - 1), b = boxOf(g), a = n() * .07 * free, s = n() * .1 * free, w = 1 + n() * .12 * free, big = Math.max(b.w, b.h, 1), p1 = rnd() * 6.3, p2 = rnd() * 6.3, d = .012 * free * big, flat = FLAT.includes(l), mx = b.x + b.w / 2, my = b.y + b.h / 2;
+      g = g.map(q => { const t = flat ? n() * .05 * free : 0; return q.map(([x, y]) => { const u = (x - mx) * w - (flat ? 0 : s * (y - my)), v = y - my, z = a + t; return [mx + u * Math.cos(z) - v * Math.sin(z) + d * Math.sin(v / big * 5 + p1), my + u * Math.sin(z) + v * Math.cos(z) + d * Math.sin(u / big * 5 + p2)]; }); });
     }
     return g;
   }
   function symbol(l, size, rnd, height) {
-    const g = shape(l, rnd), b = boxOf(g), H = (height ?? tall(l) * size), k0 = '-→'.includes(l) ? wide(l) * size / Math.max(b.w, 1) : Math.min(H / Math.max(b.h, 1), '=≈'.includes(l) ? wide(l) * size / Math.max(b.w, 1) : Infinity), k = k0 * (.97 + .06 * rnd());
+    const g = shape(l, rnd), b = boxOf(g), H = (height ?? tall(l) * size), k0 = '-→'.includes(l) ? wide(l) * size / Math.max(b.w, 1) : Math.min(H / Math.max(b.h, 1), '=≈'.includes(l) ? wide(l) * size / Math.max(b.w, 1) : Infinity), k = k0 * (.97 - .05 * free + (.06 + .1 * free) * rnd());
     if (l === '.' || l === '·') return [[[0, l === '.' ? -2 * size : -34 * size], [1.5 * size, l === '.' ? -1 * size : -33 * size]]];
-    const h = b.h * k, lift = (rnd() - .5) * 4 * size, top = FLAT.includes(l) ? -36 * size - h / 2 : height ? 0 : LOW.includes(l) ? -h * .66 : '()[]|'.includes(l) ? -h * .88 : l === ',' ? -6 * size : -h;
+    const h = b.h * k, lift = (rnd() - .5) * (4 + 6 * free) * size, top = FLAT.includes(l) ? -36 * size - h / 2 : height ? 0 : LOW.includes(l) ? -h * .66 : '()[]|'.includes(l) ? -h * .88 : l === ',' ? -6 * size : -h;
     return map(g, p => [(p[0] - b.x) * k, (p[1] - b.y) * k + top + lift]);
   }
 
@@ -136,9 +150,10 @@ export function createWriter({ samples = {} } = {}) {
   }
   const can = t => { if (Array.isArray(t)) return t.every(can); if (!t || typeof t !== 'object') return true; const l = t.type === 'symbol' ? [t.label] : t.type === 'number' ? [...t.value] : t.type === 'function' ? [...t.name] : t.type === 'group' || t.type === 'matrix' ? [t.open, t.close] : []; return l.every(drawable) && ['items', 'top', 'bottom', 'inside', 'index', 'base', 'sup', 'sub', 'below', 'above', 'rows'].every(k => can(t[k])); };
 
+  /** `plain` draws every symbol (true) or a Set of them with clean starter shapes. */
   /** Pen strokes for a tree. x is the left edge, y the writing line, size the height of a digit. Null if a symbol has no known shape. */
-  function draw(tree, { x = 0, y = 0, size = 60, seed = 1 } = {}) {
-    if (!can(tree)) return null; const g = piece(tree, 1, random(seed)), k = size / 100, b = boxOf(g); return map(g, p => [(p[0] - b.x) * k + x, p[1] * k + y]);
+  function draw(tree, { x = 0, y = 0, size = 60, seed = 1, plain = null, loose = 0 } = {}) {
+    if (!can(tree)) return null; neat = plain; free = loose; let g; try { g = piece(tree, 1, random(seed)); } finally { neat = null; free = 0; } const k = size / 100, b = boxOf(g); return map(g, p => [(p[0] - b.x) * k + x, p[1] * k + y]);
   }
 
   /** How big does this person write, and where is their writing line? */
@@ -180,7 +195,7 @@ export function createWriter({ samples = {} } = {}) {
   }
 
   const api = {
-    learn, draw, answers,
+    learn, draw, answers, hand,
     /** Symbols it can already write in this person's hand. */
     get known() { return [...mine.keys()]; },
     exportSamples: () => Object.fromEntries(mine),

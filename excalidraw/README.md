@@ -16,7 +16,7 @@ import { attachMaths, mountPanel } from 'math-ink-excalidraw';
 
 const maths = attachMaths(excalidrawAPI);   // the object from Excalidraw's excalidrawAPI prop
 maths.setDegrees(true);
-maths.setOn(false);                         // takes the answers away
+maths.setOn(false);                         // stops suggestions; kept answers stay
 maths.stop();                               // when the board closes
 ```
 
@@ -25,8 +25,10 @@ maths.stop();                               // when the board closes
 ## How it behaves
 
 - Answers are normal pen strokes and graphs are pictures, so they save, move and export with the drawing.
-- Undo and redo only touch what the person did. Answers follow along.
-- Change, move or erase the ink and its answer follows. Rub out an answer and it stays away until the line changes, the plug-in is switched off and on, or the board is opened again.
+- With `mountPanel`, an answer first appears as faint handwriting right after the `=` or `?`, following a short pause. Tab or a click keeps it, Esc or writing on does not. On a tablet, tap the tick, or tap the faint answer with a finger while you write with a pencil. The menu can show Solve and Graph buttons instead.
+- An accepted answer is ordinary ink: it never moves or changes by itself. If the line later gives something else, the new answer is offered in its place. Undo takes an accepted answer back in one step.
+- Without `mountPanel`, answers are written straight away and follow their line when it changes, moves or is erased.
+- Rub out an answer and it stays away until the line changes, the plug-in is switched off and on, or the board is opened again.
 - Graphs share one picture per block of writing. Move or resize one and it stays there. Point at a graph to follow the curve, look around inside it, or zoom. Letters without a value, like `a` in `y = ax²`, get a slider.
 - A pasted copy of an answer counts as your own ink, so it can go into the next sum.
 - Drawings are left alone when the shapes don't look like maths. This is a guess and can be wrong.

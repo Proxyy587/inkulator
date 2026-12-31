@@ -58,3 +58,22 @@ test('a graph can be looked around in, slid and moved, and remembers it', async 
 test('imaginary answers and endless sums are written on the board', async () => {
   const b = board(), m = start(b); b.ink('x^2-6x+13=0', 100, 100); await wait(); assert.deepEqual(texts(m), ['x^2-6x+13=0→x=3±2i']); assert.ok(b.ours().length > 5); b.ink('S{n=1/∞}n', 100, 500); await wait(); assert.match(texts(m).join(), /→=∞,-1\/12 ?\(R\)/); m.stop();
 });
+
+test('with something to show them, answers wait for a yes', async () => {
+  const b = board(), m = start(b), quick = () => wait(1300); m.offers.show(); const ids = b.ink('3x+5=20', 100, 100); await wait(100); assert.equal(m.state.offers.length, 0, 'not while the person may still be writing'); await quick();
+  assert.equal(m.state.offers.length, 1); assert.equal(b.ours().length, 0); assert.ok(m.offers.accept(m.state.offers[0].key)); await wait(); assert.ok(b.ours().length >= 4); assert.equal(b.modes.at(-1), 'IMMEDIATELY'); assert.equal(m.state.offers.length, 0);
+  const was = JSON.stringify(b.ours().map(e => [e.id, e.x, e.y])), same = () => JSON.stringify(b.ours().map(e => [e.id, e.x, e.y])) === was;
+  b.edit(ids, e => ({ y: e.y + 300 })); await quick(); assert.ok(same(), 'an accepted answer never moves'); b.edit(ids, e => ({ y: e.y - 300 })); await quick(); assert.ok(same()); assert.equal(m.state.offers.length, 0);
+  b.edit(ids, () => ({ isDeleted: true })); await quick(); assert.ok(same(), 'and it stays when its line is rubbed out'); m.setOn(false); await wait(); assert.ok(same()); m.stop();
+});
+test('the answer goes right after the "=" or "?", level with it', async () => {
+  const right = l => Math.max(...l.map(e => e.x + Math.max(...e.points.map(p => p[0])))), left = l => Math.min(...l.map(e => e.x + Math.min(...e.points.map(p => p[0])))), mid = l => { const y = l.flatMap(e => e.points.map(p => e.y + p[1])); return (Math.min(...y) + Math.max(...y)) / 2; };
+  const b = board(), m = start(b), ids = b.ink('8-5=', 100, 300), ink = b.getSceneElements().filter(e => ids.includes(e.id)); await wait(100); const o = b.ours(); assert.ok(left(o) > right(ink) && left(o) - right(ink) < 40, `${left(o) - right(ink)}`); assert.ok(Math.abs(mid(o) - mid(ink.slice(-2))) < 12); m.stop();
+});
+test('what it writes can be read, even after messy samples', async () => {
+  const cross = [[[50, 0], [50, 50], [50, 100]], [[0, 50], [50, 50], [100, 50]]], store = { getItem: k => k === 'math-ink-writer' ? JSON.stringify({ x: [cross, cross] }) : null, setItem() {} };
+  const b = board(), m = start(b, { storage: store }); b.ink('3x+5=20', 100, 100); await wait(100); const one = b.ours().slice(0, 2).map(e => e.points); assert.ok(!one.every(p => { const w = Math.abs(p.at(-1)[0] - p[0][0]), h = Math.abs(p.at(-1)[1] - p[0][1]); return Math.min(w, h) < .1 * Math.max(w, h); }), 'an x that looks like a plus is not used'); m.stop();
+});
+test('a suggestion turned down stays away', async () => {
+  const b = board(), m = start(b); m.offers.show(); b.ink('8-5=', 100, 100); await wait(1300); m.offers.dismiss(m.state.offers[0].key); m.refresh(); await wait(1300); assert.equal(m.state.offers.length, 0); assert.equal(b.ours().length, 0); m.stop();
+});
