@@ -229,12 +229,10 @@ export function createReader({ model = defaultModel, samples = {}, minDot = 6, t
   }
 
   return {
-    /** All symbols the built-in model knows. Taught symbols can be anything. */
-    labels: [...model.labels.filter(l => l !== 'junk'), '.'],
+    /** Every symbol the built-in model was trained on. Taught symbols can be anything, and a dot is told by its size. */
+    labels: model.labels.filter(l => l !== 'junk'),
 
     /** Which single symbol is this? */
-    /** Every symbol it was trained on. */
-    labels: model.labels.filter(l => l !== 'junk'),
     classify: strokes => classify(strokes.map(toPoints).filter(s => s.length)).list.slice(0, 5),
 
     /** Finds every symbol in a set of strokes, in left-to-right order. */

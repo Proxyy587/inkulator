@@ -2,7 +2,7 @@
 
 Write maths by hand on a whiteboard. It reads it, solves it, draws graphs, and writes the answer back in your own handwriting. Everything runs on your device: no server, no account, no tracking.
 
-![Three handwritten lines on Excalidraw with their answers and a graph](inkulator/extension/store/screenshot-excalidraw-dark.png)
+![Three handwritten lines on Excalidraw with their answers and a graph](inkulator/extension/store/screenshot-5.png)
 
 Not on npm, PyPI or the Chrome Web Store yet. To try it, build it from here.
 

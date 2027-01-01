@@ -15,8 +15,6 @@ export type Samples = Record<string, [number, number][][][]>;
 export interface Reader {
   labels: string[];
   classify(strokes: Stroke[]): Guess[];
-  /** Every symbol it was trained on. */
-  labels: string[];
   /** Single symbols, without looking at the whole line. */
   read(strokes: Stroke[]): ReadSymbol[];
   /** Reads whole maths and settles doubtful symbols by what makes sense together. Best for most uses. */
