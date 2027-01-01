@@ -1,4 +1,5 @@
 // The parts of the site that react to clicks. Everything else is plain HTML.
+import { GET } from '@/link';
 import * as React from 'react'; import { Moon, Sun } from 'lucide-react';
 import { Button } from '@/components/ui/button'; import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'; import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'; import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
 import { Code } from '@/code'; import { FAQ, KIT, EXAMPLES } from '@/content';
@@ -28,6 +29,6 @@ export function Deck({ local }: { local: boolean }) {
     <div className="flex flex-wrap items-center gap-3 border-b px-4 py-2.5 sm:px-6"><Tabs value={now} onValueChange={show}><TabsList aria-label="Whiteboard">{BOARDS.map(([id, t]) => <TabsTrigger key={id} value={id} className="px-3">{t}</TabsTrigger>)}</TabsList></Tabs>
       {!missing && <NativeSelect className="deck-example" aria-label="Write an example on the board" value="" onChange={e => (frames.current[now]?.contentWindow as any)?.writeExample?.(e.target.value)}><NativeSelectOption value="">Write an example</NativeSelectOption>{EXAMPLES.map(([k, t]) => <NativeSelectOption key={k} value={k}>{t}</NativeSelectOption>)}</NativeSelect>}</div>
     <div className="relative min-h-0 flex-1">{BOARDS.map(([id, t]) => seen.includes(id) && (local || id !== 'tldraw') && <iframe key={id} ref={f => { frames.current[id] = f; }} src={`boards/${id}.html`} title={t + ' whiteboard'} allow="clipboard-read; clipboard-write" className={'absolute inset-0 h-full w-full border-0 ' + (id === now ? '' : 'invisible')} />)}
-      {missing && <div className="grid h-full place-content-center gap-4 p-6 text-center"><p className="max-w-[44ch] text-muted-foreground">tldraw needs a licence to run on other websites, so use the real tldraw.com with the extension.</p><Button asChild className="mx-auto"><a href="index.html#extension">Get the extension</a></Button></div>}</div>
+      {missing && <div className="grid h-full place-content-center gap-4 p-6 text-center"><p className="max-w-[44ch] text-muted-foreground">tldraw needs a licence to run on other websites, so use the real tldraw.com with the extension.</p><Button asChild className="mx-auto"><a href={GET}>Get the extension</a></Button></div>}</div>
   </div>;
 }

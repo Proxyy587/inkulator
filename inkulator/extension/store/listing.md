@@ -60,6 +60,7 @@ Inkulator is an independent project. It is not made or endorsed by Excalidraw or
 2. Register at https://chrome.google.com/webstore/devconsole. Google charges a one-time fee. The account's email address cannot be changed later. Verify the contact email there too.
 3. Press "New item", upload the zip, paste the text above and add the pictures.
 4. Send it for review.
-5. When it is approved, put the store address in `site/ui/link.ts`. Every button on the site then says “Add to Chrome”.
+
+The extension is public at https://chromewebstore.google.com/detail/inkulator-handwritten-mat/ncabghbpmneiebafgmoondckfhbdhhkd
 
 For an update: raise `version` in `extension/manifest.json`, run `npm run extension`, and upload the new zip.

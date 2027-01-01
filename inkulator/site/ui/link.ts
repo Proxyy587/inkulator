@@ -1,3 +1,3 @@
-/** The Chrome Web Store address. Fill this in once the extension is approved and every button on the site changes to it. */
-export const STORE = '';
+/** The Chrome Web Store address. Every button on the site uses it. */
+export const STORE: string = 'https://chromewebstore.google.com/detail/inkulator-handwritten-mat/ncabghbpmneiebafgmoondckfhbdhhkd';
 export const GET = STORE || 'index.html#extension';

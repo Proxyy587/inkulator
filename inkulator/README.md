@@ -8,6 +8,8 @@ Answers appear as a faint suggestion after you pause. Press Tab to keep one, Esc
 - No dependencies. About 260 KB compressed, with the handwriting model inside.
 - Works with Excalidraw, tldraw, its own canvas whiteboard, or any board that can give you lists of points.
 
+Only want to use it on excalidraw.com or tldraw.com? [Add the browser extension](https://chromewebstore.google.com/detail/inkulator-handwritten-mat/ncabghbpmneiebafgmoondckfhbdhhkd).
+
 ```
 npm install inkulator
 ```
