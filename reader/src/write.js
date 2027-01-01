@@ -5,7 +5,7 @@ import { GLYPHS, EXTRA, curve } from './font.js';
 
 const FLAT = '-=+÷±→≈≠<>≤≥×·', LOW = 'ypgqjβμ', KEEP = 6;
 // How tall people write each symbol, when a digit is 100 tall.
-const tall = l => l === '·' || l === '.' ? 3 : l === '-' ? 6 : 'acemnrsuvwxzoαγεσωπμ∞'.includes(l) ? 64 : l === '×' ? 50 : '=≈'.includes(l) ? 32 : '+±≠<>'.includes(l) ? 58 : '≤≥÷'.includes(l) ? 66 : l === ',' ? 24 : l === "'" ? 34 : l === 't' ? 84 : l === 'i' ? 86 : l === '→' ? 30 : '()[]|'.includes(l) ? 118 : 100;
+const tall = l => l === '·' || l === '.' ? 3 : l === '-' ? 6 : 'acemnrsuvwxzoαγεσωπμ∞'.includes(l) ? 64 : l === '×' ? 50 : '=≈'.includes(l) ? 32 : '+±≠<>'.includes(l) ? 58 : '≤≥÷'.includes(l) ? 66 : l === ',' ? 24 : l === '°' ? 46 : l === "'" ? 34 : l === 't' ? 84 : l === 'i' ? 86 : l === '→' ? 30 : '()[]|'.includes(l) ? 118 : 100;
 const wide = l => '-=≈'.includes(l) ? 52 : l === '→' ? 80 : Infinity;
 const random = seed => { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
 const hash = s => { let h = 7; for (const c of s) h = Math.imul(h ^ c.codePointAt(0), 16777619) >>> 0; return h; };
@@ -92,7 +92,7 @@ export function createWriter({ samples = {}, judge = null } = {}) {
   function symbol(l, size, rnd, height) {
     const g = shape(l, rnd), b = boxOf(g), H = (height ?? tall(l) * size), k0 = '-→'.includes(l) ? wide(l) * size / Math.max(b.w, 1) : Math.min(H / Math.max(b.h, 1), '=≈'.includes(l) ? wide(l) * size / Math.max(b.w, 1) : Infinity), k = k0 * (.97 - .05 * free + (.06 + .1 * free) * rnd());
     if (l === '.' || l === '·') return [[[0, l === '.' ? -2 * size : -34 * size], [1.5 * size, l === '.' ? -1 * size : -33 * size]]];
-    const h = b.h * k, lift = (rnd() - .5) * (4 + 6 * free) * size, top = FLAT.includes(l) ? -36 * size - h / 2 : height ? 0 : LOW.includes(l) ? -h * .66 : '()[]|'.includes(l) ? -h * .88 : l === ',' ? -6 * size : -h;
+    const h = b.h * k, lift = (rnd() - .5) * (4 + 6 * free) * size, top = FLAT.includes(l) ? -36 * size - h / 2 : height ? 0 : LOW.includes(l) ? -h * .66 : '()[]|'.includes(l) ? -h * .88 : l === ',' ? -6 * size : l === '°' ? -h - 26 * size : -h;
     return map(g, p => [(p[0] - b.x) * k, (p[1] - b.y) * k + top + lift]);
   }
 

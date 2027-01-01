@@ -1,11 +1,11 @@
 // The solver: takes what the arranger understood and answers it.
 //   solve(arrange(reader.read(strokes)))  ->  one answer (or null) per line
-import { Unsolved, fail, num, sym, add, mul, pow, fn, neg, sub, div, sqrt, log, ev, has, kids, vars, subst, swap, expand, tidy, ratio, lowest, allNum, isNum, isInt, isZero, isOne, isConst, splitCoef, same, ZERO, ONE, TWO, HALF, MINUS, PI, E, INF, I } from './algebra.js';
+import { Unsolved, fail, num, sym, add, mul, pow, fn, neg, sub, div, sqrt, log, ev, has, kids, vars, subst, swap, expand, tidy, ratio, lowest, allNum, isNum, isInt, isZero, isOne, isConst, splitCoef, same, ZERO, ONE, TWO, HALF, MINUS, PI, E, INF, I, DEG } from './algebra.js';
 import { imaginary, plain as flat, parts, root2, pairs, allRoots, angle, size as sizeC } from './complex.js';
 import { rule } from './series.js';
 import { slopes, fit } from './ode.js';
 import { diff, integrate, definite, limit, total, linearSystem, rationalRoots, infinite } from './calculus.js';
-import { toLatex, toText, toMathML } from './arrange.js';
+import { toLatex, toText, toMathML, isDegrees } from './arrange.js';
 import { holds, work as matrix, equal, inverse, times as product, letters as inMatrix, settled, size as sizeOf } from './matrix.js';
 
 const attempt = f => { try { return f(); } catch (e) { if (e instanceof Unsolved) return null; throw e; } };
@@ -90,13 +90,15 @@ function parse(items, cx) {
     if (!t.above) fail('Write where to stop above this sign.');
     return give(total(f, v, from, parse(t.above.items, cx), t.name === '∏'), cx);
   }
-  const angleIn = x => cx.degrees ? mul(x, PI, num(1, 180)) : x, angleOut = x => cx.degrees ? mul(x, num(180), pow(PI, MINUS)) : x;
+  // 30° means the same whether plain numbers are degrees or radians.
+  const angleIn = x => cx.degrees ? mul(subst(x, '°', ONE), PI, num(1, 180)) : subst(x, '°', div(PI, num(180))), angleOut = x => cx.degrees ? mul(x, num(180), pow(PI, MINUS)) : x;
   function call(name, sup, subRow) {
     let x; const next = items[i]; let after = null;
     if (name === 'det') fail('det needs a matrix.');
     if (next?.type === 'group' && next.open !== '|') { x = parse(next.inside.items, cx); i++; }
     else if (next?.type === 'power' && next.base.type === 'group' && next.base.open !== '|' && !next.sub) { x = parse(next.base.inside.items, cx); after = parse(next.sup.items, cx); i++; }
     else { let k = i; while (k < items.length && !is(items[k], ['+', '-', '×', '·', '÷', '/']) && !(k > i && (items[k].type === 'function' || starts(items[k]) || (items[k].type === 'power' && items[k].base.type === 'function')))) k++; if (k === i && is(items[i], ['-'])) { k++; while (k < items.length && !is(items[k], ['+', '-', '×', '·', '÷', '/'])) k++; } if (k === i) fail(`Something is missing after ${name}.`); x = parse(items.slice(i, k), cx); i = k; }
+    if (has(x, '°')) cx.turned = true;
     if (imaginary(x) && isConst(x) && ['sin', 'cos', 'tan', 'ln'].includes(name)) x = flat(x);
     const inverse = sup && sup.k === '-1/1' && ['sin', 'cos', 'tan'].includes(name), trig = ['sin', 'cos', 'tan'].includes(name);
     if (trig && !inverse && isConst(x) && !cx.degrees && isNum(x) && !isZero(x)) cx.note ??= 'Angles are in radians.';
@@ -139,6 +141,7 @@ function parse(items, cx) {
       if (t.type === 'prime' || (['f', 'g', 'h'].includes(name) && next.inside.items.length === 1)) fail(`Write what ${name}(x) is on a line above first, like ${name}(x) = x².`);
     }
     i++;
+    if (isDegrees(t)) return mul(base(t.base), DEG);
     if (t.type === 'power') {
       if (t.sub) { const l = t.base.type === 'symbol' ? `${t.base.label}_${toText(t.sub)}` : fail('I can’t read this small number.'); const b = cx.known[l] ?? sym(l); return t.sup ? pow(b, parse(t.sup.items, cx)) : b; }
       const b = base(t.base), n = parse(t.sup.items, cx); if (isZero(b) && isZero(n)) fail('0⁰ has no agreed value.'); return n.k === '1/2' ? rootOf(b, TWO) : pow(b, n);
@@ -159,8 +162,11 @@ const decimal = s => { const neg = s.startsWith('-'), [m, x] = s.replace('-', ''
 const degree = e => e.t === 'num' ? 0 : e.t === 'sym' ? (vars(e).size ? 1 : .01) : e.t === 'pow' ? (isNum(e.e) ? degree(e.b) * ev(e.e) : degree(e.b) + .5) : e.t === 'mul' ? e.a.reduce((s, x) => s + degree(x), 0) : e.t === 'add' ? Math.max(...e.a.map(degree)) : isConst(e) ? .02 : .4;
 const inLetter = (e, v) => e.t === 'sym' ? +(e.v === v) : e.t === 'pow' && e.b.v === v && isNum(e.e) ? ev(e.e) : e.t === 'mul' ? e.a.reduce((s, x) => s + inLetter(x, v), 0) : 0;
 const firstLetter = e => [...vars(e)].sort()[0] ?? '~';
+const inDegrees = list => { const minus = is(list[0], ['-']), body = minus ? list.slice(1) : list, one = body.length === 1 && ['number', 'symbol'].includes(body[0].type) ? body[0] : group(body); return [...(minus ? [list[0]] : []), { type: 'power', base: one, sup: rowOf([S('°')]), sub: null }]; };
 export function items(e) {
   if (isNum(e)) { const a = e.n < 0n ? -e.n : e.n, body = e.d === 1n ? [N(a)] : [{ type: 'frac', top: rowOf([N(a)]), bottom: rowOf([N(e.d)]), ids: [] }]; return e.n < 0n ? [S('-'), ...body] : body; }
+  if (e.t === 'mul' && e.a.some(x => x.k === '°') && !e.a.some(x => x.t === 'pow' && has(x, '°'))) return inDegrees(items(mul(...e.a.filter(x => x.k !== '°'))));
+  if (e.k === '°') return inDegrees([N(1)]);
   if (e.t === 'sym') return letterItem(e.v);
   if (e.t === 'add') {
     if (isConst(e)) { const d = e.a.reduce((s, x) => { const m = splitCoef(x)[0].d; let [a, b] = [s, m]; while (b) [a, b] = [b, a % b]; return s * m / a; }, 1n); if (d > 1n && !isNum(e)) return [{ type: 'frac', top: rowOf(items(mul(num(d), e))), bottom: rowOf([N(d)]), ids: [] }]; }
@@ -197,11 +203,17 @@ export function approx(x) {
   return String(+x.toPrecision(a >= 1e6 ? 12 : 7));
 }
 const shown = (tree, near) => ({ tree, latex: toLatex(tree), text: toText(tree).trim(), mathml: toMathML(tree), approx: near });
-const nearly = e => { if (isInt(e) || !isConst(e) || infinite(e) || imaginary(e)) return undefined; const v = ev(e); return Number.isFinite(v) ? approx(v) : undefined; };
+const nearly = e => { if (isInt(e) || !isConst(e) || infinite(e) || imaginary(e) || has(e, '°')) return undefined; const v = ev(e); return Number.isFinite(v) ? approx(v) : undefined; };
 const terminates = e => { let d = e.d; for (const p of [2n, 5n]) while (d % p === 0n) d /= p; return d === 1n && e.d < 10n ** 12n; };
+const waveOfPi = e => (e.t === 'fn' && ['sin', 'cos', 'tan'].includes(e.f) && has(e.x, 'π')) || kids(e).some(waveOfPi);
+/** x° with a letter: the person is looking for a number of degrees. */
+const seeksDegrees = t => Array.isArray(t) ? t.some(seeksDegrees) : !!t && typeof t === 'object' && ((isDegrees(t) && letters([t.base]).size > 0) || ['items', 'inside', 'top', 'bottom', 'base'].some(k => seeksDegrees(t[k])));
 function answer(e, cx, before = []) {
   let list = items(e), near = nearly(e);
+  // sin 37° has no neat exact form, so the decimal is the answer.
+  if (near && (cx.turned || cx.degrees) && waveOfPi(e)) { list = decimal(near); cx = { ...cx, near: true }; if (!before.length) near = undefined; }
   if (cx.decimal && isNum(e) && !isInt(e) && terminates(e)) { list = decimal(approx(ev(e))); near = undefined; }
+  if (cx.decimal && has(e, '°')) { const n = div(e, DEG); if (isNum(n) && !isInt(n) && terminates(n)) list = inDegrees(decimal(approx(ev(n)))); }
   if (cx.near) near = undefined;
   if (cx.plusC && !has(e, 'C')) list = [...list, S('+'), S('C')];
   const sign = cx.near && before.length ? [...before.slice(0, -1), S('≈')] : before;
@@ -384,8 +396,8 @@ export const curves = (lines, options) => { const all = work(lines, options).sha
 function work(lines, { degrees = false } = {}) {
   let bend = null; const known = {}, fns = {}, waiting = [], formulas = [], out = [], shapes = [], mats = {}, values = {}, before = [];
   lines.forEach((line, k) => {
-    before.push({ ...known }); const cx = { known: { ...known }, fns, degrees, approx };
-    let r; try { r = one((line.tree ?? line).items, cx); } catch (e) { r = { kind: 'unsolved', answers: [], note: e instanceof Unsolved ? e.message : 'I can’t solve this one.' }; if (!(e instanceof Unsolved)) r.error = e; }
+    const row = (line.tree ?? line).items; before.push({ ...known }); const cx = { known: { ...known }, fns, degrees: degrees || seeksDegrees(row), approx };
+    let r; try { r = one(row, cx); const z = r?.kind === 'value' && r.answers.length === 1 && r.answers[0].text; if (z && z.includes('°') && toText({ type: 'row', items: row }).trim().split('=').at(-1) === z.replace(/^=/, '')) r = null; } catch (e) { r = { kind: 'unsolved', answers: [], note: e instanceof Unsolved ? e.message : 'I can’t solve this one.' }; if (!(e instanceof Unsolved)) r.error = e; }
     out.push(r);
   });
   // Graphs may use values written above or below them.

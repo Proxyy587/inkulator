@@ -10,8 +10,8 @@ export const num = (n, d = 1) => {
 };
 export const ZERO = num(0), ONE = num(1), TWO = num(2), HALF = num(1, 2), MINUS = num(-1);
 export const sym = v => ({ t: 'sym', v, k: v });
-export const PI = sym('π'), E = sym('e'), INF = sym('∞'), I = sym('ⅈ');      // ⅈ is the imaginary unit; the letter i is something else
-const CONST = new Set(['π', 'e', '∞', 'ⅈ']);
+export const PI = sym('π'), E = sym('e'), INF = sym('∞'), I = sym('ⅈ'), DEG = sym('°');      // ⅈ is the imaginary unit; the letter i is something else
+const CONST = new Set(['π', 'e', '∞', 'ⅈ', '°']);
 export const isNum = e => e.t === 'num', isInt = e => e.t === 'num' && e.d === 1n, isZero = e => e.t === 'num' && !e.n, isOne = e => e.k === '1/1';
 export const same = (a, b) => a.k === b.k;
 export const vars = (e, s = new Set()) => { if (e.t === 'sym') { if (!CONST.has(e.v)) s.add(e.v); } else kids(e).forEach(c => vars(c, s)); return s; };
@@ -154,7 +154,7 @@ function gamma(z) { if (z < .5) return Math.PI / (Math.sin(Math.PI * z) * gamma(
 export function ev(e, env = {}) {
   switch (e.t) {
     case 'num': { const a = Number(e.n), b = Number(e.d); return Number.isFinite(a) && Number.isFinite(b) ? a / b : Number((e.n * 10n ** 18n) / e.d) / 1e18; }
-    case 'sym': return e.v === 'π' ? Math.PI : e.v === 'e' ? Math.E : e.v === '∞' ? Infinity : env[e.v] ?? NaN;
+    case 'sym': return e.v === 'π' ? Math.PI : e.v === 'e' ? Math.E : e.v === '∞' ? Infinity : e.v === '°' ? Math.PI / 180 : env[e.v] ?? NaN;
     case 'add': return e.a.reduce((s, x) => s + ev(x, env), 0);
     case 'mul': return e.a.reduce((s, x) => s * ev(x, env), 1);
     case 'pow': { const b = ev(e.b, env), x = ev(e.e, env); if (e.b.v === 'e') return Math.exp(x); if (b < 0 && isNum(e.e) && e.e.d % 2n === 1n && e.e.d > 1n) return (e.e.n % 2n ? -1 : 1) * Math.pow(-b, x); return Math.pow(b, x); }

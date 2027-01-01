@@ -5,7 +5,7 @@ const FLAT = new Set([...'+-=÷±≈≠→⇒<>≤≥.∈']);          // their 
 const LOW = new Set([...'acemnrsuvwxzαγεσωπμ∞']);         // short letters: about 2/3 of a digit
 const TAIL = new Set([...'ypgqjβμφψ']);                   // letters that hang below the line
 const WORDS = ['arcsin', 'arccos', 'arctan', 'sinh', 'cosh', 'tanh', 'sin', 'cos', 'tan', 'sec', 'csc', 'cot', 'log', 'ln', 'det'];
-const LATEX = { '÷': '\\div ', '≤': '\\le ', '≥': '\\ge ', '≠': '\\ne ', '≈': '\\approx ', '±': '\\pm ', '→': '\\to ', '⇒': '\\Rightarrow ', '∈': '\\in ', '×': '\\times ', '·': '\\cdot ', '∞': '\\infty ', '∫': '\\int ', '∑': '\\sum ', '∏': '\\prod ', '∂': '\\partial ', '∇': '\\nabla ', '∀': '\\forall ', '∃': '\\exists ',
+const LATEX = { '°': '\\circ ', '÷': '\\div ', '≤': '\\le ', '≥': '\\ge ', '≠': '\\ne ', '≈': '\\approx ', '±': '\\pm ', '→': '\\to ', '⇒': '\\Rightarrow ', '∈': '\\in ', '×': '\\times ', '·': '\\cdot ', '∞': '\\infty ', '∫': '\\int ', '∑': '\\sum ', '∏': '\\prod ', '∂': '\\partial ', '∇': '\\nabla ', '∀': '\\forall ', '∃': '\\exists ',
   'Δ': '\\Delta ', 'Ω': '\\Omega ', 'π': '\\pi ', 'θ': '\\theta ', 'α': '\\alpha ', 'β': '\\beta ', 'γ': '\\gamma ', 'δ': '\\delta ', 'ε': '\\varepsilon ', 'λ': '\\lambda ', 'μ': '\\mu ', 'σ': '\\sigma ', 'φ': '\\varphi ', 'ψ': '\\psi ', 'ω': '\\omega ', '{': '\\{', '}': '\\}' };
 const SAME = { '0': ['o'], '1': ['l'], '9': ['g'], '5': ['s'] };
 const OPEN = { '(': ')', '[': ']', '{': '}' }, CLOSE = new Set(')]}');
@@ -229,6 +229,23 @@ function line(nodes) {
 
 const names = n => new Set([n.label, ...(SAME[n.label] ?? []), ...(n.lookalikes ?? []), ...(n.alternatives ?? []).filter(a => a.confidence > .01).flatMap(a => [a.label, ...SAME[a.label] ?? []])]);
 
+/** 30°: a small round ring, far smaller than a power of zero, high up after a number. */
+const DEGREE = '°', ANGLED = new Set(['sin', 'cos', 'tan', 'sec', 'csc', 'cot']);
+const ringed = n => n.type === 'symbol' && (n.label === DEGREE || ['0', 'o', 'O'].includes(n.label) || looks(n, '0', .05) || looks(n, 'O', .05));
+const ring = (n, em) => ringed(n) && n.box.h < .38 * em && n.box.w < .45 * em && n.box.w > .55 * n.box.h && n.box.w < 1.8 * n.box.h;
+const rings = new WeakSet(), isPower = t => t.type === 'power' && t.sup && !t.sub, circled = (t, box, ids) => ({ ...t, sup: { type: 'row', items: [{ type: 'symbol', label: DEGREE, box, ids }] } });
+/** sin 30⁰ means thirty degrees, however big the ring was drawn. Nobody takes the sine of a power of zero. */
+function angles(items) {
+  const turn = t => {
+    if (t.type === 'group') return { ...t, inside: { ...t.inside, items: t.inside.items.map(turn) } };
+    if (t.type === 'frac') return { ...t, top: { ...t.top, items: t.top.items.map(turn) }, bottom: { ...t.bottom, items: t.bottom.items.map(turn) } };
+    if (!isPower(t) || t.sup.items.length !== 1) return t; const z = t.sup.items[0];
+    return (t.base.type === 'number' && (z.value === '0' || 'oO'.includes(z.label ?? '-'))) || rings.has(t) ? circled(t, z.box, z.ids) : t;
+  };
+  if (items.some(isDegrees)) return items.map(t => t.base?.type === 'function' ? t : turn(t));      // one clear ring, and the others on the line are rings too
+  let on = false; return items.map((t, i) => { const f = t.type === 'function' ? t : t.type === 'power' && t.base.type === 'function' ? t.base : null; if (f) { on = ANGLED.has(f.name) && !(t.sup && toText(t.sup) === '-1'); return t; } if (t.type === 'symbol' && '+-×·÷/=<>≤≥≠≈,'.includes(t.label)) { if (t.label !== '-' || items[i - 1]?.type !== 'function') on = false; return t; } return on ? turn(t) : t; });
+}
+
 const RELATION = new Set(['=', '→', '≤', '≥', '<', '>', '+', '÷', '≈', '≠', ')', ']']);
 function build(items) {
   // A leaning x looks like "+". But "+ → 0", "+ = 4" and a plus with a power make no sense, so it is an x.
@@ -259,7 +276,11 @@ function build(items) {
   const row = [], open = [];
   // Small upright marks beside a letter: f'(x), y''.
   const marks = it => it.sup.length > 0 && it.sup.length < 4 && !it.sub.length && /^[a-zA-Zφψ]$/.test(it.node.label ?? '') && it.sup.every(p => p.type === 'symbol' && p.box.w < .7 * p.box.h && ['1', '/', "'", ')', '.'].includes(p.label)) ? it.sup.length : 0;
-  const attach = (base, it) => marks(it) ? { type: 'prime', base, count: marks(it), ids: [...(base.ids ?? []), ...it.sup.flatMap(p => p.ids)] } : plain(it) ? base : { type: 'power', base, sup: it.sup.length ? line(it.sup) : null, sub: it.sub.length ? line(it.sub) : null };
+  const attach = (base, it) => {
+    const t = attach_(base, it); if (it.sup.length !== 1 || it.sub.length || t.type !== 'power') return t; const m = metrics(it.node), z = it.sup[0]; if (!m || !ring(z, m.em)) return t;
+    if (base.type === 'number') return circled(t, z.box, z.ids); rings.add(t); return t;
+  };
+  const attach_ = (base, it) => marks(it) ? { type: 'prime', base, count: marks(it), ids: [...(base.ids ?? []), ...it.sup.flatMap(p => p.ids)] } : plain(it) ? base : { type: 'power', base, sup: it.sup.length ? line(it.sup) : null, sub: it.sub.length ? line(it.sub) : null };
   for (let i = 0; i < items.length; i++) {
     const it = items[i], n = it.node, here = open.length ? open.at(-1).items : row;
     if (n.type !== 'symbol') { here.push(attach(n, it)); continue; }
@@ -287,10 +308,13 @@ function build(items) {
     here.push(attach({ type: 'symbol', label, box: n.box, ids: n.ids }, it));
   }
   while (open.length) { const g = open.pop(), parent = open.length ? open.at(-1).items : row; parent.push({ type: 'symbol', label: g.start.label, unclosed: true, box: g.start.box, ids: g.start.ids }, ...g.items); }
-  return { type: 'row', items: row };
+  return { type: 'row', items: angles(row) };
 }
 
 const BIG = { lim: '\\lim', '∫': '\\int', '∑': '\\sum', '∏': '\\prod' }, PLAIN = { lim: 'lim', '∫': 'integral', '∑': 'sum', '∏': 'product' };
+
+/** Is this a number of degrees, like 30°? */
+export const isDegrees = t => t?.type === 'power' && !t.sub && t.sup?.items.length === 1 && t.sup.items[0].label === DEGREE;
 
 export function toLatex(t) {
   if (!t) return '';
@@ -323,7 +347,7 @@ export function toText(t) {
     case 'frac': return `${wrap(t.top)}/${wrap(t.bottom)}`;
     case 'root': return t.index ? `root(${toText(t.index)}, ${toText(t.inside)})` : `sqrt(${toText(t.inside)})`;
     case 'group': return t.open + toText(t.inside) + t.close;
-    case 'power': return toText(t.base).trim() + (t.sub ? `_${wrap(t.sub)}` : '') + (t.sup ? `^${wrap(t.sup)}` : '');
+    case 'power': return isDegrees(t) ? toText(t.base).trim() + DEGREE : toText(t.base).trim() + (t.sub ? `_${wrap(t.sub)}` : '') + (t.sup ? `^${wrap(t.sup)}` : '');
   }
 }
 
@@ -346,7 +370,7 @@ export function toMathML(t) {
       case 'frac': return `<mfrac>${row(t.top)}${row(t.bottom)}</mfrac>`;
       case 'root': return t.index ? `<mroot>${row(t.inside)}${row(t.index)}</mroot>` : `<msqrt>${row(t.inside)}</msqrt>`;
       case 'group': return `<mrow><mo>${t.open}</mo>${row(t.inside)}<mo>${t.close}</mo></mrow>`;
-      case 'power': { const b = `<mrow>${inner(t.base)}</mrow>`; return t.sup && t.sub ? `<msubsup>${b}${row(t.sub)}${row(t.sup)}</msubsup>` : t.sup ? `<msup>${b}${row(t.sup)}</msup>` : `<msub>${b}${row(t.sub)}</msub>`; }
+      case 'power': if (isDegrees(t)) return `<mrow>${inner(t.base)}<mo>°</mo></mrow>`; { const b = `<mrow>${inner(t.base)}</mrow>`; return t.sup && t.sub ? `<msubsup>${b}${row(t.sub)}${row(t.sup)}</msubsup>` : t.sup ? `<msup>${b}${row(t.sup)}</msup>` : `<msub>${b}${row(t.sub)}</msub>`; }
     }
   };
   return `<math display="block">${row(t)}</math>`;
@@ -394,8 +418,8 @@ function lines(nodes) {
   for (let i = 0; i < left.length; i++) for (let j = i + 1; j < left.length; j++) {
     const a = left[i], b = left[j], p = span(a), q = span(b), over = Math.min(p[1], q[1]) - Math.max(p[0], q[0]);
     const near = b.box.x - right(a.box) < 1.2 * em;
-    // A power may float a little above its base.
-    if (over > (near ? -.3 : .45) * Math.min(p[1] - p[0], q[1] - q[0]) && (near || b.box.x - right(a.box) < 2 * em)) links.push([over / Math.min(p[1] - p[0], q[1] - q[0]) - .15 * Math.max(0, b.box.x - right(a.box)) / em, a, b]);
+    // A power may float a little above its base, and a degree ring a little more.
+    if (over > (near ? (isDigit(a.label ?? '') && ring(b, a.box.h) ? -.9 : -.3) : .45) * Math.min(p[1] - p[0], q[1] - q[0]) && (near || b.box.x - right(a.box) < 2 * em)) links.push([over / Math.min(p[1] - p[0], q[1] - q[0]) - .15 * Math.max(0, b.box.x - right(a.box)) / em, a, b]);
   }
   // Strongest links first.
   for (const [, a, b] of links.sort((p, q) => q[0] - p[0])) { const p = find(a), q = find(b); if (p === q || apart(p, q)) continue; group.set(p, q); signs.set(q, [...(signs.get(p) ?? []), ...(signs.get(q) ?? [])]); }
