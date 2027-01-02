@@ -6,7 +6,7 @@ Write maths by hand on a whiteboard. It reads it, solves it, draws graphs, and w
 
 **[Add it to Chrome, Edge or Brave](https://chromewebstore.google.com/detail/inkulator-handwritten-mat/ncabghbpmneiebafgmoondckfhbdhhkd)**, then open excalidraw.com or tldraw.com, pick the pen and write `3x + 5 = 20`. Press Tab to keep the answer, or tap it with your pen or finger.
 
-For your own app, run `npm install inkulator` and read the [package guide](inkulator/README.md).
+For your own app, run `npm install inkulator` and read the [package guide](inkulator/README.md). For Jupyter notebooks, run `pip install inkulator` and read the [notebook guide](inkulator/python/README.md).
 
 ## Build it yourself
 

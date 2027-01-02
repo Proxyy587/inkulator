@@ -1,5 +1,11 @@
 # inkulator for Jupyter
 
+Write maths by hand in a notebook and get the answer in your own handwriting.
+
+```
+pip install inkulator
+```
+
 ```python
 from inkulator import Board
 
