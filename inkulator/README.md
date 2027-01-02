@@ -5,16 +5,13 @@ Write maths by hand on a whiteboard. It reads it, solves it, draws graphs, and w
 Answers appear as a faint suggestion after you pause. Press Tab to keep one, or tap it with a pen or finger. Press Esc to leave it.
 
 - Runs on the device. No server, no API key, no account, no tracking.
-- No dependencies. About 260 KB compressed, with the handwriting model inside.
+- No dependencies. About 310 KB compressed, with the handwriting model inside.
 - Works with Excalidraw, tldraw, its own canvas whiteboard, or any board that can give you lists of points.
 
 Only want to use it on excalidraw.com or tldraw.com? [Add the browser extension](https://chromewebstore.google.com/detail/inkulator-handwritten-mat/ncabghbpmneiebafgmoondckfhbdhhkd).
 
-It is not on npm yet. Build it from the repository, then install the folder in your app:
-
 ```
-npm install && npm run build            # here, with Node 24 or newer
-npm install ../path/to/inkulator        # in your app
+npm install inkulator
 ```
 
 ## A finished whiteboard

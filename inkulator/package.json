@@ -17,6 +17,14 @@
     "offline"
   ],
   "license": "MIT",
+  "author": "Abhijit Bhattacharjee (https://github.com/Proxyy587)",
+  "homepage": "https://github.com/Proxyy587/inkulator#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Proxyy587/inkulator.git",
+    "directory": "inkulator"
+  },
+  "bugs": "https://github.com/Proxyy587/inkulator/issues",
   "type": "module",
   "sideEffects": [
     "./site/**",
