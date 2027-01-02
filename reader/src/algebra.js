@@ -1,4 +1,5 @@
 // Exact maths on small expression trees. 1/3 stays 1/3 and √8 becomes 2√2. Nothing is rounded until the very end.
+import { NAMED } from './special.js';
 // Kinds: num (a fraction of whole numbers), sym, add, mul, pow, fn. Always build them with the functions below, which tidy as they go.
 
 export class Unsolved extends Error {}
@@ -137,7 +138,8 @@ export function fn(f, x) {
   }
   if (f === 'cos') { if (minus) return fn('cos', neg(x)); const r = piPart(x), s = r && sinPi(nadd(r, HALF)); if (s) return s; if (x.t === 'fn' && x.f === 'acos') return x.x; return raw(); }
   if (f === 'acos') { if (isConst(x) && Math.abs(ev(x)) > 1 + 1e-12) fail('No angle has this cosine: it must be between −1 and 1.'); const a = fn('asin', x); return a.t === 'fn' || (a.t === 'mul' && a.a.some(y => y.t === 'fn')) ? raw() : sub(mul(HALF, PI), a); }
-  if (minus && ['sin', 'tan', 'asin', 'atan'].includes(f)) return neg(fn(f, neg(x)));
+  if (isZero(x) && ['erf', 'erfi', 'Si'].includes(f)) return ZERO;
+  if (minus && ['sin', 'tan', 'asin', 'atan', 'erf', 'erfi', 'Si'].includes(f)) return neg(fn(f, neg(x)));
   if (f === 'sin') { const r = piPart(x), s = r && sinPi(r); if (s) return s; if (x.t === 'fn' && x.f === 'asin') return x.x; }
   if (f === 'tan') { const r = piPart(x), s = r && sinPi(r), k = r && sinPi(nadd(r, HALF)); if (s && k) { if (isZero(k)) fail('The tangent has no value at this angle.'); return expand(div(s, k)); } if (x.t === 'fn' && x.f === 'atan') return x.x; }
   if (f === 'asin' || f === 'atan') { if (f === 'asin' && isConst(x) && Math.abs(ev(x)) > 1 + 1e-12) fail('No angle has this sine: it must be between −1 and 1.'); const hit = angles()[f].find(a => a[0] === x.k); if (hit) return hit[1]; }
@@ -158,7 +160,7 @@ export function ev(e, env = {}) {
     case 'add': return e.a.reduce((s, x) => s + ev(x, env), 0);
     case 'mul': return e.a.reduce((s, x) => s * ev(x, env), 1);
     case 'pow': { const b = ev(e.b, env), x = ev(e.e, env); if (e.b.v === 'e') return Math.exp(x); if (b < 0 && isNum(e.e) && e.e.d % 2n === 1n && e.e.d > 1n) return (e.e.n % 2n ? -1 : 1) * Math.pow(-b, x); return Math.pow(b, x); }
-    case 'fn': { const x = ev(e.x, env); return e.f === 'fact' ? gamma(x + 1) : e.f === 'ln' ? (x > 0 ? Math.log(x) : x === 0 ? -Infinity : NaN) : Math[e.f](x); }
+    case 'fn': { const x = ev(e.x, env); return e.f === 'fact' ? gamma(x + 1) : e.f === 'ln' ? (x > 0 ? Math.log(x) : x === 0 ? -Infinity : NaN) : (NAMED[e.f] ?? Math[e.f])(x); }
   }
 }
 export function subst(e, v, r) {
@@ -198,6 +200,8 @@ export function ratio(e, v) {
   return null;
 }
 /** Same, with everything common cancelled. */
+/** The same polynomial with every root once: (x + 7)³ becomes x + 7. Number searches cannot be trusted near a root that comes twice. */
+export function once(p) { if (!allNum(p) || p.length < 3) return p; const g = pgcd(p, p.slice(1).map((c, i) => mul(c, num(i + 1)))); return g.length > 1 ? pdiv(p, g)[0] : p; }
 export function lowest(e, v) { const r = ratio(e, v); if (!r || !r[1].length) return null; let [p, q] = r; if (allNum(p) && allNum(q) && p.length && q.length > 1) { const g = pgcd(p, q); if (g.length > 1) { p = pdiv(p, g)[0]; q = pdiv(q, g)[0]; } } if (q.length === 1) { p = p.map(c => expand(div(c, q[0]))); q = [ONE]; } return [p, q]; }
 
 const weight = e => e.t === 'num' ? (e.n < 0n ? .5 : 0) + 1 + (e.d > 1n ? 1 : 0) + size(e.n) / 40 : e.t === 'sym' ? 1 : (e.t === 'add' ? .5 : 1) + kids(e).reduce((s, x) => s + weight(x), 0);

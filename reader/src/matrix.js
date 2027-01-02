@@ -39,7 +39,7 @@ export function work(items, mats, parse) {
   const inside = t => work(t.inside.items, mats, parse);
   function piece() {
     const t = items[i];
-    if (t.type === 'function' && t.name === 'det') { i++; if (i >= items.length) fail('Something is missing after det.'); const v = piece(); if (!v.m) fail('det needs a matrix.'); return { e: det(v.m) }; }
+    if (t.type === 'function' && t.name === 'det') { i++; if (i >= items.length) fail('Something is missing after det.'); if (items[i].type === 'matrix' && items[i].open === '|') return piece(); const v = piece(); if (!v.m) fail('det needs a matrix.'); return { e: det(v.m) }; }
     if (!holds(t, mats)) { const from = i; while (i < items.length && !op(items[i], '+-×·÷/') && !holds(items[i], mats)) i++; return { e: parse(items.slice(from, i)) }; }
     i++; return one(t);
   }

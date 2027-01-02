@@ -16,8 +16,8 @@ const DARK = { name: 'dark', card: false, colors: { '#fff': '#101011', '#e9ecef'
 function adapter(editor, color) {
   const shapes = () => editor.getCurrentPageShapes(), box = s => { const b = editor.getShapePageBounds(s); return b ? { x: b.x, y: b.y, w: b.w, h: b.h } : { x: 0, y: 0, w: 0, h: 0 }; };
   // tldraw never changes a shape in place: a new object means a new version. Moving a group moves the ink inside it too, so the place counts as well.
-  const seen = new WeakMap(); let count = 0;
-  const version = s => { if (!seen.has(s)) seen.set(s, ++count); const m = editor.getShapePageTransform(s); return seen.get(s) + '@' + [m.a, m.b, m.c, m.d, m.e, m.f].map(v => +v.toFixed(3)).join(); };
+  const seen = new WeakMap(), spots = new WeakMap(); let count = 0;
+  const version = s => { if (!seen.has(s)) seen.set(s, ++count); const m = editor.getShapePageTransform(s); let at = spots.get(m); if (at === undefined) spots.set(m, at = [m.a, m.b, m.c, m.d, m.e, m.f].map(v => Math.round(v * 1000) / 1000).join()); return seen.get(s) + '@' + at; };
   const points = s => { const m = editor.getShapePageTransform(s), { segments, scaleX = 1, scaleY = 1 } = s.props; return segments.flatMap(decode).map(([x, y]) => [x * scaleX, y * scaleY]).map(([x, y]) => [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f]); };
   const quiet = f => editor.run(f, { history: 'ignore', ignoreShapeLock: true });      // undo stays about what the person did
   const assets = () => new Set(shapes().map(s => s.props.assetId).filter(Boolean));
@@ -38,6 +38,7 @@ function adapter(editor, color) {
       const box = editor.getContainer?.(), eye = box && globalThis.MutationObserver ? new MutationObserver(() => { const d = editor.user?.getIsDarkMode?.(); if (d !== was) { was = d; fn(); } }) : null; let was = editor.user?.getIsDarkMode?.(); eye?.observe(box, { attributes: true, attributeFilter: ['class'] });
       return () => { off(); eye?.disconnect(); };
     },
+    drawing: () => editor.getCurrentToolId?.() === 'draw',
     menus: () => { const root = editor.getContainer?.(); return { root, list: root?.querySelectorAll?.('.tlui-style-panel__wrapper, .tlui-menu-zone, .tlui-main-toolbar__inner, .tlui-toolbar__inner, .mi-open') ?? [] }; },
     hide(id, on) { const s = editor.getShape(id); if (s) quiet(() => editor.updateShapes([{ id, type: s.type, opacity: on ? 0 : 1 }])); },
     pen: like => { const s = like.map(i => editor.getShape(i)).filter(Boolean), at = s[s.length >> 1], dark = editor.user?.getIsDarkMode?.(); return { color: color === 'blue' ? (dark ? '#4f72fc' : '#4465e9') : 'currentColor', width: ({ s: 2, m: 3.5, l: 5, xl: 10 }[at?.props.size] ?? 3.5) * 1.15 * (at?.props.scale ?? 1) }; },

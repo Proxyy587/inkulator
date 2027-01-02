@@ -13,6 +13,8 @@ export function oddness(lines) {
   function row(items, place) {
     if (!items.length) { odd += 3; return; }
     let integral = 0;
+    // "y = ax²" names y. A line that names a letter with the same letter, like "x = ax²", is rare.
+    if (place === 'line' && items.length > 2 && '=<>≤≥'.includes(label(items[1]) ?? '#') && LETTER.test(label(items[0]) ?? '') && uses(items.slice(2), items[0].label)) odd += .7;
     // "8 = 2x + 1" is fine but rare. If the 8 could be a B, a name is likelier there.
     if (place === 'line' && items.length > 2 && items[0].type === 'number' && /^(8|13|6|0)$/.test(items[0].value) && label(items[1]) === '=' && items.slice(2).some(t => t.type === 'matrix' || letterOf(t))) odd += .4;
     items.forEach((t, i) => {
@@ -30,11 +32,12 @@ export function oddness(lines) {
       if (t.type === 'symbol') {
         if (t.unclosed || ')]}'.includes(l) || '([{'.includes(l)) odd += 2.5;
         if (LETTER.test(l)) {
-          if (l === 'd') { if (!isDx(items, i) && !(items.length === 1 && place === 'top') && !(i === 0 && place === 'top')) odd += .9; else if (integral && isDx(items, i)) integral = 0; }
+          if (l === 'd') { if (!isDx(items, i) && !(items.length === 1 && place === 'top') && !(i === 0 && place === 'top')) odd += .9; else if (integral && isDx(items, i)) integral = 0; else if (isDx(items, i) && place !== 'top' && i) odd += .9; }
           else if (l !== 'π' && l !== 'e') seen(l);
           odd += COMMON.has(l) ? 0 : /[a-z]/.test(l) ? .6 : l === 'L' ? 1.8 : /[A-Z]/.test(l) ? 0 : RARE[l] ?? 1;
           if (label(prev) === l) odd += .8;
         } else odd += RARE[l] ?? 0;
+        if (l === '!' && (!prev || op(prev))) odd += 2;
         return;
       }
       if (t.type === 'power') {
@@ -61,7 +64,8 @@ export function oddness(lines) {
   }
   const isSlope = t => t?.type === 'frac' && ['d', '∂'].includes(letterOf(t.top.items[0])) && ['d', '∂'].includes(letterOf(t.bottom.items[0])) && t.bottom.items.length === 2 && !!letterOf(t.bottom.items[1]);
   function one(t) {
-    if (t.type === 'matrix') { t.rows.flat().forEach(c => row(c.items, 'cell')); if ({ '(': ')', '[': ']', '|': '|' }[t.open] !== t.close) odd += 1; return; }
+    if (t.type === 'matrix') { const cells = t.rows.flat().filter(c => c.items.length), letters_ = cells.filter(c => c.items.length === 1 && letterOf(c.items[0])).length, digits = cells.filter(c => c.items.at(-1).type === 'number').length; if (letters_ && digits > letters_) odd += .8 * letters_;      // one letter among numbers is likelier a 1
+      t.rows.flat().forEach(c => row(c.items, 'cell')); if ({ '(': ')', '[': ']', '|': '|' }[t.open] !== t.close) odd += 1; return; }
     if (t.type === 'frac') { if (isSlope(t)) { if (letterOf(t.top.items[0]) !== letterOf(t.bottom.items[0])) odd += 2; if (letterOf(t.top.items[0]) === '∂') odd += .4; seen(letterOf(t.bottom.items[1]) ?? '?'); if (t.top.items.length > 1) row(t.top.items.slice(1), 'top'); return; } row(t.top.items, 'top'); row(t.bottom.items, 'bottom'); }
     else if (t.type === 'root') { row(t.inside.items, 'root'); if (t.index) { odd += .4; row(t.index.items, 'index'); } }
     else if (t.type === 'group') { row(t.inside.items, 'group'); if (!'(|'.includes(t.open)) odd += .6; if ({ '(': ')', '[': ']', '{': '}', '|': '|' }[t.open] !== t.close) odd += 2; }

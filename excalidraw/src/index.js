@@ -30,6 +30,7 @@ function adapter(api, color) {
     skin: () => PLAIN, busy: () => { const s = api.getAppState(); return !!(s.newElement || s.resizingElement || s.selectedElementsAreBeingDragged || s.isRotating || s.isResizing); },
     view: () => { const s = api.getAppState(), zoom = s.zoom?.value ?? 1; return { zoom, x: -(s.scrollX ?? 0), y: -(s.scrollY ?? 0), w: (s.width ?? 1200) / zoom, h: (s.height ?? 800) / zoom }; },
     watch: fn => api.onChange(() => fn()),
+    drawing: () => api.getAppState().activeTool?.type === 'freedraw',
     menus: () => { const root = globalThis.document?.querySelector?.('.excalidraw'); return { root, list: root?.querySelectorAll?.('.App-menu__left, .App-toolbar, .App-bottom-bar > .Island, .mobile-misc-tools-container, .mi-open') ?? [] }; },
     hide(id, on) { api.updateScene({ elements: api.getSceneElementsIncludingDeleted().map(e => e.id === id ? { ...e, opacity: on ? 0 : 100, version: e.version + 1, versionNonce: number(), updated: Date.now() } : e), captureUpdate: 'NEVER' }); },
     pen: like => { const w = api.getSceneElements().filter(e => like.includes(e.id)).map(e => e.strokeWidth).sort((p, q) => p - q); return { color, width: (w[w.length >> 1] ?? 2) * 2.6 }; },

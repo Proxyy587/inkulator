@@ -1,5 +1,5 @@
 // What floats over the board: a dot that follows a curve, a few buttons beside a graph, sliders for its letters, and the choices for a symbol that was read wrongly.
-import { mountOffers } from './offers.js';
+import { mountOffers } from './offers.js'; import { mountTaps } from './taps.js';
 import { addStyle, button, drawing, keepIn, make } from './dom.js';
 
 const CSS = `.mt{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:1}.mt>*{position:absolute}.mt [hidden]{display:none!important}
@@ -10,7 +10,7 @@ const CSS = `.mt{position:absolute;left:0;top:0;width:0;height:0;pointer-events:
 .mt-slide{display:grid;gap:2px;pointer-events:auto;color:var(--mi-text)}.mt-slide label{display:grid;grid-template-columns:16px 1fr 38px;gap:8px;align-items:center;height:28px;font-size:14px}.mt-slide i{font-family:"STIX Two Math","Cambria Math",serif;font-size:17px;text-align:right}.mt-slide output{font-variant-numeric:tabular-nums}
 .mt input[type=range]{all:unset;height:24px;width:100%;cursor:pointer;touch-action:none;background:linear-gradient(var(--mi-line),var(--mi-line)) center/100% 3px no-repeat}.mt input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:var(--mi-main)}.mt input[type=range]::-moz-range-thumb{width:15px;height:15px;border:0;border-radius:50%;background:var(--mi-main)}
 .mt-bar,.mt-pick{transition:opacity .14s ease-out,translate .2s cubic-bezier(.2,.9,.3,1)}@starting-style{.mt-bar,.mt-pick{opacity:0;translate:0 4px}}
-.mt .grip{cursor:move;touch-action:none}`;
+.mt .grip{cursor:move;touch-action:none}.mt.touch :is(.mt-bar,.mt-pick) button{min-width:42px;height:42px}.mt.touch .mt-bar svg{width:21px;height:21px}.mt.touch .mt-pick input{height:42px;width:72px;font-size:16px}.mt.touch .mt-slide label{height:40px;grid-template-columns:18px 1fr 42px}.mt.touch input[type=range]{height:40px}.mt.touch input[type=range]::-webkit-slider-thumb{width:26px;height:26px}.mt.touch input[type=range]::-moz-range-thumb{width:26px;height:26px}`;
 const ICON = { grip: '<path d="M12 3v18M3 12h18M9.5 5.500L12 3l2.500 2.500M9.500 18.500L12 21l2.500-2.500M5.500 9.500L3 12l2.500 2.500M18.500 9.500L21 12l-2.500 2.500"/>', look: '<path d="M8 12V5.700a1.500 1.500 0 013 0V11m0-.5V4.500a1.500 1.500 0 013 0V11m0-.5V6a1.500 1.500 0 013 0v7.500c0 4-2.300 6.500-5.700 6.500-2.600 0-4-1.100-5.300-3.200L4 13.400a1.500 1.500 0 012.500-1.600L8 13.600"/>', less: '<path d="M5 12h14"/>', more: '<path d="M5 12h14M12 5v14"/>', home: '<path d="M4.500 12a7.500 7.500 0 102.400-5.500M4.500 4v4.500H9"/>' };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), say = v => { const s = Math.abs(v) >= 1e5 || (v && Math.abs(v) < 1e-3) ? v.toPrecision(3) : String(+v.toFixed(3)); return s.replace('-', '−'); };
 
@@ -84,8 +84,16 @@ export function mountTools(host, controls) {
     pick.hidden = false; const b = on(f, sel.box), w = pick.offsetWidth, h = pick.offsetHeight, y = b.y + b.h + 14; put(pick, f, clamp(b.x + b.w / 2 - w / 2, f.r.left + 6, f.r.right - w - 6), y + h > f.r.bottom - 6 ? b.y - h - 14 : y);
   }
 
-  const offers = mountOffers({ layer, controls, on, put, later, root, win, mouse: () => mouse });
-  const track = e => { const into = e.composedPath(), over = into.includes(root()) || !!act; mouse = { x: e.clientX, y: e.clientY, over, down: e.type === 'pointerdown' ? !into.includes(layer) : e.type === 'pointerup' || e.type === 'pointercancel' ? false : e.buttons ? mouse?.down : false }; if (e.type === 'pointerdown' && look && !into.includes(layer)) look = null; later(); };
+  /** The top of whatever the board keeps along its lower edge. */
+  const foot = f => { const { root: r, list = [] } = g().menus?.() ?? {}; return [...list].map(e => e.getBoundingClientRect()).filter(b => b.width && b.top > f.r.top + .7 * f.r.height).reduce((y, b) => Math.min(y, b.top), f.r.bottom); };
+  const offers = mountOffers({ layer, controls, on, put, later, root, win, mouse: () => mouse, foot });
+  /** A tap on a faint answer keeps it. A tap on a graph while the pen tool is on shows its buttons. Right after a stroke, a dot on a graph is a dot. */
+  let wrote = -1e9; const clock = () => win.performance.now(), untap = mountTaps({ win, layer, find(e) {
+    const path = e.composedPath(); if (!g() || act || !path.includes(root()) || path[0].closest?.('button,a,input,textarea,select,label,[role=menu],[role=dialog],[contenteditable=true]')) return null;
+    const s = offers.under(e.clientX, e.clientY), calm = clock() - wrote > 900; if (s && (!s.graph || calm)) return s.take; if (!calm || look || !g().drawing()) return null;
+    const f = frameOf(), q = g().list().find(q => { const b = on(f, q.box); return b.w > 150 && e.clientX > b.x && e.clientX < b.x + b.w && e.clientY > b.y && e.clientY < b.y + b.h; }); return q && (() => { mouse = { x: e.clientX, y: e.clientY, over: true, down: false }; later(); });
+  } });
+  const track = e => { const into = e.composedPath(), over = into.includes(root()) || !!act; mouse = { x: e.clientX, y: e.clientY, over, down: e.type === 'pointerdown' ? !into.includes(layer) && !(e.pointerType === 'touch' && offers.pen) : e.type === 'pointerup' || e.type === 'pointercancel' ? false : e.buttons ? mouse?.down : false }; if (e.type === 'pointerup' && !into.includes(layer)) wrote = clock(); if (e.type === 'pointerdown' && look && !into.includes(layer)) look = null; later(); };
   const esc = e => { if (e.key === 'Escape' && look) { look = null; later(); } }; const types = ['pointermove', 'pointerdown', 'pointerup', 'pointercancel']; for (const t of types) win.addEventListener(t, track, { capture: true, passive: true }); win.addEventListener('keydown', esc, true);
   // Moving or zooming the board is not announced, so look again while something is showing.
   let before = ''; const beat = win.setInterval(() => { if (!g() || document.hidden) return; const v = g().view(), key = [v.x, v.y, v.zoom, v.w, v.h, ...g().list().map(q => q.id + q.box.x + q.box.y + q.box.w + q.box.h)].join(); if (key !== before) { before = key; follow(); } }, 120); let steps = 0;
@@ -93,6 +101,6 @@ export function mountTools(host, controls) {
   for (const e of [win]) e.addEventListener('wheel', later, { capture: true, passive: true });
   return {
     update(s) { sel = s.on ? s.selection : null; if (!sel) built = ''; cache.clear(); if (g()) controls().offers.show(); offers.update(s); later(); },
-    remove() { if (act) finish(); dead = true; offers.remove(); win.clearTimeout(fade); win.clearInterval(beat); for (const t of types) win.removeEventListener(t, track, true); win.removeEventListener('keydown', esc, true); win.removeEventListener('wheel', later, true); layer.remove(); },
+    remove() { if (act) finish(); dead = true; untap(); offers.remove(); win.clearTimeout(fade); win.clearInterval(beat); for (const t of types) win.removeEventListener(t, track, true); win.removeEventListener('keydown', esc, true); win.removeEventListener('wheel', later, true); layer.remove(); },
   };
 }

@@ -1,6 +1,7 @@
 // The solver: takes what the arranger understood and answers it.
 //   solve(arrange(reader.read(strokes)))  ->  one answer (or null) per line
-import { Unsolved, fail, num, sym, add, mul, pow, fn, neg, sub, div, sqrt, log, ev, has, kids, vars, subst, swap, expand, tidy, ratio, lowest, allNum, isNum, isInt, isZero, isOne, isConst, splitCoef, same, ZERO, ONE, TWO, HALF, MINUS, PI, E, INF, I, DEG } from './algebra.js';
+import { MEANING } from './special.js';
+import { Unsolved, fail, num, sym, add, mul, pow, fn, neg, sub, div, sqrt, log, ev, has, kids, vars, subst, swap, expand, tidy, ratio, lowest, once, allNum, isNum, isInt, isZero, isOne, isConst, splitCoef, same, ZERO, ONE, TWO, HALF, MINUS, PI, E, INF, I, DEG } from './algebra.js';
 import { imaginary, plain as flat, parts, root2, pairs, allRoots, angle, size as sizeC } from './complex.js';
 import { rule } from './series.js';
 import { slopes, fit } from './ode.js';
@@ -25,7 +26,7 @@ function slopeSign(it) {
 const starts = it => it?.type === 'big' || !!slopeSign(it);
 
 /** Integrals that are proven to have no ordinary formula: e^(x²), sin(x)/x, 1/ln x and their like. */
-const noFormula = (f, v) => { const c = splitCoef(f)[1], q = c.t === 'pow' && isConst(c.b) ? ratio(c.e, v) : null, over = c.t === 'mul' && c.a.length === 2 ? c.a.find(t => t.k === `[${v}^-1/1]`) : null, top = over && c.a.find(t => t !== over); return (q && q[1].length === 1 && q[0].length === 3) || (top && ((top.t === 'fn' && ['sin', 'cos'].includes(top.f) && top.x.v === v) || (top.t === 'pow' && isConst(top.b) && top.e.v === v))) || c.k === `[ln[${v}]^-1/1]`; };
+const noFormula = (f, v) => { const c = splitCoef(f)[1], q = c.t === 'pow' && isConst(c.b) ? ratio(c.e, v) : null, over = c.t === 'mul' && c.a.length === 2 ? c.a.find(t => t.k === `[${v}^-1/1]`) : null, top = over && c.a.find(t => t !== over); return (c.t === 'fn' && ['sin', 'cos', 'tan'].includes(c.f) && (ratio(c.x, v)?.[0].length ?? 0) > 2) || (c.t === 'pow' && has(c.b, v) && has(c.e, v)) || (q && q[1].length === 1 && q[0].length >= 3) || (top && ((top.t === 'fn' && ['sin', 'cos'].includes(top.f) && top.x.v === v) || (top.t === 'pow' && isConst(top.b) && top.e.v === v))) || c.k === `[ln[${v}]^-1/1]`; };
 const SHORT = { sec: 'cos', csc: 'sin', cot: 'tan' }, ARC = { arcsin: 'asin', arccos: 'acos', arctan: 'atan' };
 const below0 = e => isConst(e) && !imaginary(e) && ev(e) < 0;
 /** A root that may be of a negative or imaginary number. */
@@ -76,7 +77,7 @@ function parse(items, cx) {
       let f, v;
       if (end >= 0) { v = items[end + 1].label; f = end > i ? parse(items.slice(i, end), { ...cx, inside: true, ...(v === 'i' && { known: { ...cx.known, i: undefined } }) }) : ONE; i = end + 2; }
       else { const q = items[i], d = q?.type === 'frac' ? q.top.items : []; if (d.length < 2 || !is(d.at(-2), ['d']) || d.at(-1).type !== 'symbol') fail('This integral needs a “dx” at the end.'); v = d.at(-1).label; f = div(d.length > 2 ? parse(d.slice(0, -2), cx) : ONE, parse(q.bottom.items, cx)); i++; }
-      if (empty(t.below) && empty(t.above)) { const F = integrate(f, v); if (!F) fail(noFormula(f, v) ? 'This integral has no formula made of ordinary functions.' : 'I can’t find this integral.'); cx.plusC = true; return tidy(F); }
+      if (empty(t.below) && empty(t.above)) { const F = integrate(f, v); if (!F) fail(noFormula(f, v) ? 'This integral has no formula made of ordinary functions.' : 'I can’t find this integral.'); cx.plusC = true; const name = Object.keys(MEANING).find(n => F.k.includes(n + '[')); if (name) cx.note ??= MEANING[name]; return tidy(F); }
       if (empty(t.below) || empty(t.above)) fail('This integral needs a number at the bottom and at the top.');
       const from = parse(t.below.items, cx), to = parse(t.above.items, cx); return pieces(f, v, from, to, cx) ?? give(definite(f, v, from, to), cx);
     }
@@ -91,7 +92,7 @@ function parse(items, cx) {
     return give(total(f, v, from, parse(t.above.items, cx), t.name === '∏'), cx);
   }
   // 30° means the same whether plain numbers are degrees or radians.
-  const angleIn = x => cx.degrees ? mul(subst(x, '°', ONE), PI, num(1, 180)) : subst(x, '°', div(PI, num(180))), angleOut = x => cx.degrees ? mul(x, num(180), pow(PI, MINUS)) : x;
+  const angleIn = x => cx.degrees && !has(x, 'π') ? mul(subst(x, '°', ONE), PI, num(1, 180)) : subst(x, '°', div(PI, num(180))), angleOut = x => cx.degrees ? mul(x, num(180), pow(PI, MINUS)) : x;
   function call(name, sup, subRow) {
     let x; const next = items[i]; let after = null;
     if (name === 'det') fail('det needs a matrix.');
@@ -208,6 +209,8 @@ const terminates = e => { let d = e.d; for (const p of [2n, 5n]) while (d % p ==
 const waveOfPi = e => (e.t === 'fn' && ['sin', 'cos', 'tan'].includes(e.f) && has(e.x, 'π')) || kids(e).some(waveOfPi);
 /** x° with a letter: the person is looking for a number of degrees. */
 const seeksDegrees = t => Array.isArray(t) ? t.some(seeksDegrees) : !!t && typeof t === 'object' && ((isDegrees(t) && letters([t.base]).size > 0) || ['items', 'inside', 'top', 'bottom', 'base'].some(k => seeksDegrees(t[k])));
+/** Calculus and endless sums always mean radians, whatever the setting says. */
+const slopesOrAreas = t => Array.isArray(t) ? t.some(slopesOrAreas) : !!t && typeof t === 'object' && (t.type === 'big' || t.type === 'prime' || (t.type === 'frac' && slopeSign(t) !== null && slopeSign(t) !== undefined) || ['items', 'inside', 'top', 'bottom', 'base', 'sup'].some(k => slopesOrAreas(t[k])));
 function answer(e, cx, before = []) {
   let list = items(e), near = nearly(e);
   // sin 37° has no neat exact form, so the decimal is the answer.
@@ -241,7 +244,7 @@ function rootsOf(f, v, cx, deep = 0) {
     let p = q[0]; if (!p.length) return { all: true }; if (p.length === 1) return { list: [] };
     if (!allNum(p)) p = p.map(c => tidy(c));
     let out = [];
-    if (allNum(p)) { const [r, left] = rationalRoots(p); out = r; p = left; if (p.length === 1) return { list: out }; }
+    if (allNum(p)) { const [r, left] = rationalRoots(once(p)); out = r; p = left; if (p.length === 1) return { list: out }; }
     while (p.length && isZero(p[0])) { out.push(ZERO); p = p.slice(1); }
     if (p.length === 2) return { list: [...out, tidy(neg(div(p[0], p[1])))] };
     if (p.length === 3) { const [c, b, a] = p, D = tidy(expand(sub(pow(b, TWO), mul(num(4), a, c)))); if (isConst(D) && ev(D) < 0) return { list: out, complex: true }; const s = sqrt(D), half = pow(mul(TWO, a), MINUS); return { list: [...out, ...(isZero(D) ? [tidy(mul(neg(b), half))] : [sub(neg(b), s), add(neg(b), s)].map(t => { const w = expand(mul(t, half)); return isConst(w) ? w : mul(t, half); }))] }; }
@@ -332,7 +335,7 @@ function equation(L, R, cx) {
     if (!all.length) fail('I can’t solve this equation.'); return { kind: 'solutions', name: v, answers: all.slice(0, 8).map(z => z.e ? answer(z.e, cx, lead) : about(z.y)), note: `Found by searching ${waves ? 'one full turn' : 'between −50 and 50'}, so there may be more.` }; }
   if (!r) fail('I can’t solve this equation.');
   // Roots off the number line come in pairs: 3 ± 2i.
-  const p = others || r.stretch ? null : attempt(() => lowest(f, v))?.[0], off = p && p.length > 2 && p.length < 14 && p.every(isConst) ? pairs(p, allNum(p) ? rationalRoots(p)[1] : p).map(z => couple(z, v)) : [];
+  const p = others || r.stretch ? null : attempt(() => lowest(f, v))?.[0], off = p && p.length > 2 && p.length < 14 && p.every(isConst) ? pairs(p, allNum(p) ? rationalRoots(once(p))[1] : p).map(z => couple(z, v)) : [];
   if (!list.length && !near.length && !off.length) return { kind: 'none', answers: [], note: 'No real solution.' };
   if (off.length) return { kind: 'solutions', name: v, values: near.length ? undefined : list, answers: [...list.map(x => answer(x, cx, lead)), ...near.sort((a, b) => a - b).map(about), ...off], note: list.length || near.length ? undefined : 'No real solution. These use i, where i² = −1.' };
   return { kind: 'solutions', name: v, values: near.length ? undefined : list, answers: [...list.map(x => answer(x, cx, lead)), ...near.sort((a, b) => a - b).map(about)], note: r.repeats ? `These are the answers in one full turn (0 to ${cx.degrees ? '360' : '2π'}). They repeat after that.` : cx.note };
@@ -396,7 +399,7 @@ export const curves = (lines, options) => { const all = work(lines, options).sha
 function work(lines, { degrees = false } = {}) {
   let bend = null; const known = {}, fns = {}, waiting = [], formulas = [], out = [], shapes = [], mats = {}, values = {}, before = [];
   lines.forEach((line, k) => {
-    const row = (line.tree ?? line).items; before.push({ ...known }); const cx = { known: { ...known }, fns, degrees: degrees || seeksDegrees(row), approx };
+    const row = (line.tree ?? line).items; before.push({ ...known }); const cx = { known: { ...known }, fns, degrees: (degrees && !slopesOrAreas(row)) || seeksDegrees(row), approx };
     let r; try { r = one(row, cx); const z = r?.kind === 'value' && r.answers.length === 1 && r.answers[0].text; if (z && z.includes('°') && toText({ type: 'row', items: row }).trim().split('=').at(-1) === z.replace(/^=/, '')) r = null; } catch (e) { r = { kind: 'unsolved', answers: [], note: e instanceof Unsolved ? e.message : 'I can’t solve this one.' }; if (!(e instanceof Unsolved)) r.error = e; }
     out.push(r);
   });
@@ -428,7 +431,7 @@ function work(lines, { degrees = false } = {}) {
     const name = l.length === 1 && l[0].type === 'symbol' ? l[0].label : null;
     if (name && name !== 'x' && name !== 'y') { if (side) return null; const e = parse(r, { ...free, known: { ...free.known, [name]: undefined, t: undefined, θ: undefined } }), v = ['x', 't', 'θ'].find(z => has(e, z)); return v && !has(e, name) && !rest(e, [v]).length ? fine(e, v) : null; }
     const F = sub(parse(l, free), parse(r, free)), both = has(F, 'x') && has(F, 'y'), needs = rest(F, ['x', 'y']); if (free.plusC || imaginary(F)) return null;
-    if (!both) { if (needs.length || !name) return null; const e = parse(r, free); return !isConst(e) ? null : name === 'y' ? { f: e, v: 'x', side, loose: !side } : { F, side, loose: !side }; }
+    if (!both) { if (name === 'y' && sign === '=' && needs.length === 1 && needs[0].length === 1 && !has(F, 'x')) { const e = parse(r, free); return e.t === 'sym' || has(e, 'y') ? null : fine(e, needs[0]); } if (needs.length || !name) return null; const e = parse(r, free); return !isConst(e) ? null : name === 'y' ? { f: e, v: 'x', side, loose: !side } : { F, side, loose: !side }; }
     if (needs.length && (needs.length > 3 || (name !== 'y' && needs.some(n => !'abcrkmphR'.includes(n))))) return name === 'y' ? { needs } : null;
     // y alone on one side, or only plain y inside: an ordinary curve.
     const q = attempt(() => ratio(F, 'y')); if (q && q[1].length === 1 && q[0].length === 2 && isConst(q[0][1]) && !needs.length) { const k = ev(q[0][1]), flip = side && k * (ev(q[1][0], { x: .37 }) || 1) < 0; return { ...fine(div(neg(q[0][0]), q[0][1]), 'x'), side: flip ? { '<': '>', '>': '<', '≤': '≥', '≥': '≤' }[side] : side }; }

@@ -29,3 +29,10 @@ test('stays quiet when nothing is asked', () => { for (const q of ['x', '5', 'a=
 test('from ink to answer', () => {
   const r = createReader(), R = rng(6); for (const [q, want] of [['3x+5=20', 'x=5'], ['{1/2}+{1/3}', '=5/6'], ['x^2=9', 'x=-3,x=3'], ['sin(π)', '=0']]) { let n = 0; for (let i = 0; i < 20; i++) n += solve(arrange(r.read(write(q, R).strokes))).at(-1)?.answers.map(a => a.text.replace(/\s/g, '')).join() === want; assert.ok(n >= 15, `${q}: ${n}/20`); }
 });
+table('a root that comes more than once is given once', { 'x^3+21x^2+147x+343=0': 'x=-7', 'x^3-27x^2+243x-729=0': 'x=9', '(x^2+x+1)^2=0': 'x=(-1±sqrt(3)i)/2', '(x-1)^3(x+2)=0': 'x=-2, x=1', 'x^4-4x^2+4=0': 'x=-sqrt(2), x=sqrt(2)' });
+
+test('areas with names of their own, and radians in calculus', () => {
+  const say = (q, degrees = false) => solve([tree(q)], { degrees })[0].answers[0]?.text.trim();
+  for (const [q, want] of [['I{}e^{-x^2}dx=', '1/2sqrt(π)erf (x)+C'], ['I{}{sin(x)/x}dx=', 'Si (x)+C'], ['I{}{e^x/x}dx=', 'Ei (x)+C'], ['I{}{1/ln(x)}dx=', 'Ei (ln (x))+C'], ['I{-∞/∞}e^{-x^2}dx=', 'sqrt(π)'], ['I{0/1}e^{-x^2}dx=', '0.7468241'], ['I{0/π}sin(x)dx=', '2'], ['{d/dx}sin(x)=', 'cos (x)'], ['L{x→0}{sin(x)/x}=', '1'], ['sin(π)=', '0']]) for (const d of [false, true]) assert.equal(say(q, d), want, q);
+  assert.equal(say('sin(30)=', true), '1/2');
+});

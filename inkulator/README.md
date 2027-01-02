@@ -2,7 +2,7 @@
 
 Write maths by hand on a whiteboard. It reads it, solves it, draws graphs, and writes the answer back in your own handwriting.
 
-Answers appear as a faint suggestion after you pause. Press Tab to keep one, Esc to leave it, or tap the tick on a tablet.
+Answers appear as a faint suggestion after you pause. Press Tab to keep one, or tap it with a pen or finger. Press Esc to leave it.
 
 - Runs on the device. No server, no API key, no account, no tracking.
 - No dependencies. About 260 KB compressed, with the handwriting model inside.
@@ -10,8 +10,11 @@ Answers appear as a faint suggestion after you pause. Press Tab to keep one, Esc
 
 Only want to use it on excalidraw.com or tldraw.com? [Add the browser extension](https://chromewebstore.google.com/detail/inkulator-handwritten-mat/ncabghbpmneiebafgmoondckfhbdhhkd).
 
+It is not on npm yet. Build it from the repository, then install the folder in your app:
+
 ```
-npm install inkulator
+npm install && npm run build            # here, with Node 24 or newer
+npm install ../path/to/inkulator        # in your app
 ```
 
 ## A finished whiteboard
@@ -51,7 +54,7 @@ Give `attach` from `inkulator/board` an object with nine small functions. The ty
 
 ## How often is it right?
 
-On people it had never seen: 95.2% of single symbols, 86 to 89% of whole lines with powers and fractions, and 76 to 80% of whole calculus lines. Test lines were put together from real people's symbols, so real pages may differ. Always show the person what was read.
+On people it had never seen, it read and answered 89.4% of whole questions correctly, and named 94.4% of single symbols. Graphs, algebra, trigonometry and calculus are at 92 to 94%, arithmetic and complex numbers at 89%, sums at 76% and matrices at 72%. The questions were put together from real people's symbols, so real pages may differ. See [the benchmark](../reader/bench). Always show the person what was read.
 
 ## What it can solve
 

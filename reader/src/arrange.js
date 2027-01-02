@@ -4,7 +4,7 @@
 const FLAT = new Set([...'+-=÷±≈≠→⇒<>≤≥.∈']);          // their height says nothing about the size of the writing
 const LOW = new Set([...'acemnrsuvwxzαγεσωπμ∞']);         // short letters: about 2/3 of a digit
 const TAIL = new Set([...'ypgqjβμφψ']);                   // letters that hang below the line
-const WORDS = ['arcsin', 'arccos', 'arctan', 'sinh', 'cosh', 'tanh', 'sin', 'cos', 'tan', 'sec', 'csc', 'cot', 'log', 'ln', 'det'];
+const WORDS = ['arcsin', 'arccos', 'arctan', 'sinh', 'cosh', 'tanh', 'sin', 'cos', 'tan', 'sec', 'csc', 'cot', 'log', 'erf', 'ln', 'det'];
 const LATEX = { '°': '\\circ ', '÷': '\\div ', '≤': '\\le ', '≥': '\\ge ', '≠': '\\ne ', '≈': '\\approx ', '±': '\\pm ', '→': '\\to ', '⇒': '\\Rightarrow ', '∈': '\\in ', '×': '\\times ', '·': '\\cdot ', '∞': '\\infty ', '∫': '\\int ', '∑': '\\sum ', '∏': '\\prod ', '∂': '\\partial ', '∇': '\\nabla ', '∀': '\\forall ', '∃': '\\exists ',
   'Δ': '\\Delta ', 'Ω': '\\Omega ', 'π': '\\pi ', 'θ': '\\theta ', 'α': '\\alpha ', 'β': '\\beta ', 'γ': '\\gamma ', 'δ': '\\delta ', 'ε': '\\varepsilon ', 'λ': '\\lambda ', 'μ': '\\mu ', 'σ': '\\sigma ', 'φ': '\\varphi ', 'ψ': '\\psi ', 'ω': '\\omega ', '{': '\\{', '}': '\\}' };
 const SAME = { '0': ['o'], '1': ['l'], '9': ['g'], '5': ['s'] };
@@ -254,6 +254,8 @@ function build(items) {
     if (n.label === '+' && (it.sup.length || (next && RELATION.has(next.label)))) return { ...it, node: { ...n, label: crossed(n) } };
     return it;
   });
+  // "L2" and "j00" are numbers that start with a careless 1: nobody writes a letter straight before a digit.
+  items = items.map((it, i) => { const n = it.node, next = items[i + 1]; return n.type === 'symbol' && ['L', 'j', 'l', 'I'].includes(n.label) && !it.sup.length && !it.sub.length && next?.node.type === 'symbol' && isDigit(next.node.label) ? { ...it, node: { ...n, label: '1' } } : it; });
   // sin, cos, log ... even when the reader said "5in" or "c0s".
   for (let i = 0; i < items.length; i++) for (const w of WORDS) {
     const part = items.slice(i, i + w.length);
@@ -261,6 +263,12 @@ function build(items) {
     if (part.every(p => isDigit(p.node.label))) continue;
     items = [...items.slice(0, i), { ...part.at(-1), node: { type: 'function', name: w, box: union(part.map(p => p.node.box)), ids: part.flatMap(p => p.node.ids) } }, ...items.slice(i + w.length)];
     break;
+  }
+  // One letter of the word was unclear: "nin(x)" and "sim(x)" can only be sin(x).
+  for (let i = 0; i + 3 < items.length; i++) for (const w of ['sin', 'cos', 'tan', 'log']) {
+    const part = items.slice(i, i + 3), good = part.filter((p, k) => p.node.type === 'symbol' && names(p.node).has(w[k])).length, clear = part.filter((p, k) => p.node.label === w[k]).length;
+    if (items[i + 3].node.label !== '(' || good < 2 || !clear || part.some((p, k) => p.node.type !== 'symbol' || !/^[\p{L}\d]$/u.test(p.node.label) || (k < 2 && (p.sup.length || p.sub.length))) || part.filter(p => isDigit(p.node.label)).length > 1) continue;
+    items = [...items.slice(0, i), { ...part[2], node: { type: 'function', name: w, box: union(part.map(p => p.node.box)), ids: part.flatMap(p => p.node.ids) } }, ...items.slice(i + 3)]; break;
   }
   // The "dx" that ends an integral, even when the d looked like a 4.
   const isLetter = it => it && it.node.type === 'symbol' && /^[a-zθφ]$/.test(it.node.label);
@@ -322,7 +330,7 @@ export function toLatex(t) {
     case 'row': return t.items.map(toLatex).join('').trim();
     case 'number': return t.value;
     case 'symbol': return LATEX[t.label] ?? t.label;
-    case 'function': return `\\${t.name} `;
+    case 'function': return /^(erfi?|[SCE]i)$/.test(t.name) ? `\\operatorname{${t.name}} ` : `\\${t.name} `;
     case 'prime': return toLatex(t.base).trim() + "'".repeat(t.count);
     case 'big': return `${BIG[t.name]}${t.below ? `_{${toLatex(t.below)}}` : ''}${t.above ? `^{${toLatex(t.above)}}` : ''} `;
     case 'matrix': { const k = { '[': 'bmatrix', '(': 'pmatrix', '|': 'vmatrix' }[t.open]; return `\\begin{${k}}${t.rows.map(r => r.map(toLatex).join(' & ')).join(' \\\\ ')}\\end{${k}}`; }
@@ -391,7 +399,12 @@ function sense(symbols) {
   const alt = (n, l, min = .01) => n.label === l || !!n.alternatives?.some(a => a.label === l && a.confidence > min);
   const small = (a, b) => a.box.h < .75 * b.box.h, near = (a, b) => cx(a.box) > b.box.x - .4 * b.box.w && cx(a.box) < right(b.box) + .4 * b.box.w;
   const held = n => { const u = symbols.filter(o => o !== n && small(o, n) && near(o, n)); return u.some(o => low(o.box) < n.box.y + .1 * n.box.h && low(o.box) > n.box.y - .6 * n.box.h) && u.some(o => o.box.y > low(n.box) - .1 * n.box.h && o.box.y < low(n.box) + .6 * n.box.h); };
+  // A line that ends in "dx" started with an integral, even if that looked like a 5 or a root.
+  const row = [...symbols].sort((a, b) => cx(a.box) - cx(b.box)), first = row[0], heights = symbols.map(s => s.box.h).sort((a, b) => a - b), usual = heights[heights.length >> 1], tail = row.filter(s => '=-.'.includes(s.label) ? false : true).slice(-2);
+  const start = symbols.length > 3 && !symbols.some(s => s.label === '∫') && tail[0]?.label === 'd' && /^[a-zθ]$/.test(tail[1]?.label ?? '') && first.box.h > 1.4 * usual && first.box.h > 1.5 * first.box.w && '5SsfJj√({[/lI1'.includes(first.label) ? first : null;
   return symbols.map(n => {
+    if (n === start) return { ...n, label: '∫' };
+    if ('εΣ<E'.includes(n.label) && alt(n, '∑', .001) && held(n)) return swap(n, '∑');
     if (n.label === '∏' && !held(n)) return swap(n, 'π');
     if (n.label === 'π' && alt(n, '∏') && held(n)) return swap(n, '∏');
     // A root with nothing under it, followed by a "dx", was an integral.
@@ -432,10 +445,21 @@ function lines(nodes) {
 
 export function arrange(symbols) {
   if (!symbols.length) return [];
-  let nodes = capitals(sense(fixBrackets(symbols))).map((s, i) => ({ type: 'symbol', label: s.label, box: s.box, alternatives: s.alternatives, lookalikes: s.lookalikes, ids: s.ids ?? [i] }));
+  let nodes = capitals(sense(fixBrackets(eights(symbols)))).map((s, i) => ({ type: 'symbol', label: s.label, box: s.box, alternatives: s.alternatives, lookalikes: s.lookalikes, ids: s.ids ?? [i] }));
   // A root can sit in a fraction, and a fraction in a root. Do whichever is inside first.
   nodes = big(nest(matrices(nodes)));
   return lines(nodes).flatMap(besides).map(l => { const tree = line(l); return { tree, latex: toLatex(tree), text: toText(tree).trim(), box: union(l.map(n => n.box)) }; });
+}
+
+/** An 8 drawn as two circles, one touching the other from above. */
+function eights(symbols) {
+  const round = s => '0oO'.includes(s.label) && s.label.length === 1, ids = (s, i) => s.ids ?? [i];
+  for (let i = 0; i < symbols.length; i++) for (let j = 0; j < symbols.length; j++) {
+    const a = symbols[i], b = symbols[j]; if (i === j || !round(a) || !round(b) || a.box.y >= b.box.y) continue;
+    const gap = b.box.y - low(a.box), size = Math.min(a.box.h, b.box.h), share = Math.min(right(a.box), right(b.box)) - Math.max(a.box.x, b.box.x);
+    if (Math.abs(gap) < .3 * size && share > .75 * Math.min(a.box.w, b.box.w) && Math.max(a.box.h, b.box.h) < 1.8 * size) return eights(symbols.map((s, k) => k === j ? { ...b, label: '8', box: union([a.box, b.box]), ids: [...ids(a, i), ...ids(b, j)] } : { ...s, ids: ids(s, k) }).filter((_, k) => k !== i));
+  }
+  return symbols;
 }
 
 /** Is this the last letter of "lim"? Two upright strokes stand just before it, and there is something small below. */

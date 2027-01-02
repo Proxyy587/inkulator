@@ -4,7 +4,7 @@ Write maths by hand on a whiteboard. It reads it, solves it, draws graphs, and w
 
 ![Three handwritten lines on Excalidraw with their answers and a graph](inkulator/extension/store/screenshot-5.png)
 
-**[Add it to Chrome, Edge or Brave](https://chromewebstore.google.com/detail/inkulator-handwritten-mat/ncabghbpmneiebafgmoondckfhbdhhkd)**, then open excalidraw.com or tldraw.com, pick the pen and write `3x + 5 = 20`. Press Tab to keep the answer.
+**[Add it to Chrome, Edge or Brave](https://chromewebstore.google.com/detail/inkulator-handwritten-mat/ncabghbpmneiebafgmoondckfhbdhhkd)**, then open excalidraw.com or tldraw.com, pick the pen and write `3x + 5 = 20`. Press Tab to keep the answer, or tap it with your pen or finger.
 
 The package for your own app is not on npm or PyPI yet. Build it from here.
 
@@ -24,6 +24,10 @@ Then open http://localhost:4190.
 
 To build the browser extension yourself, run `node extension/build.js`, open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and pick `inkulator/extension/out`. It works on excalidraw.com and tldraw.com.
 
+## How good is it?
+
+It read and answered 89.4% of 7,360 handwritten test questions correctly. The symbols came from 167 people it had never seen. An answer appears about 0.3 seconds after you write `=`. See [the benchmark](reader/bench) for the method and the weak spots: matrices and long sums.
+
 ## What is where
 
 | Folder | What it does |
@@ -31,7 +35,8 @@ To build the browser extension yourself, run `node extension/build.js`, open `ch
 | `reader` | Reads the ink, works out the structure, solves, draws graphs, writes answers. No dependencies. |
 | `board` | The part every whiteboard shares: when to read, where answers go, the graph controls and the Maths button. |
 | `excalidraw`, `tldraw` | Connect it to those two boards. |
-| `inkulator` | The package people install, plus the website, browser extension, Python widget and paper. |
+| `inkulator` | The package people install, plus the test boards, browser extension, Python widget and paper. |
+| `website` | The website, in Next.js. [How to run and deploy it](website/README.md). |
 
 [inkulator/README.md](inkulator/README.md) shows how to use it in your own app, what it can solve and how often it reads correctly.
 

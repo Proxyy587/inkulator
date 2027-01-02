@@ -53,7 +53,7 @@ export function allRoots(c) {
 }
 /** The roots off the number line, for a polynomial with real coefficients: a list of [re, im] with im > 0, exact where there is a neat way to write them. */
 export function pairs(p, left = p) {
-  if (p.length < 3) return []; const all = allRoots(p.map(c => [ev(c), 0])); if (!all) return [];
+  if (left.length < 3) return []; const all = allRoots(left.map(c => [ev(c), 0])); if (!all) return [];
   const up = all.filter(z => z[1] > 1e-6 * (1 + Math.hypot(...z))).sort((a, b) => a[0] - b[0] || a[1] - b[1]); if (!up.length) return [];
   const exact = []; const tryAdd = f => { try { exact.push(...f()); } catch { /* no neat form */ } }, D = (a, b, c) => neat(sub(mul(b, b), mul(num(4), a, c)));
   const quad = q => { const [c, b, a] = q, d = D(a, b, c), h = pow(mul(num(2), a), MINUS); return isConst(d) && ev(d) < 0 ? [[neat(mul(neg(b), h)), neat(fn('abs', mul(sqrt(neg(d)), h)))]] : []; };

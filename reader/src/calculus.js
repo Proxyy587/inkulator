@@ -17,7 +17,7 @@ export function diff(e, v) {
       if (!has(e.b, v)) return mul(e, fn('ln', e.b), diff(e.e, v));
       return mul(e, add(mul(diff(e.e, v), fn('ln', e.b)), mul(e.e, diff(e.b, v), pow(e.b, MINUS))));
     case 'fn': {
-      const x = e.x, d = { sin: () => fn('cos', x), cos: () => neg(fn('sin', x)), tan: () => pow(fn('cos', x), num(-2)), ln: () => pow(x, MINUS), abs: () => div(x, e), asin: () => pow(sub(ONE, pow(x, TWO)), num(-1, 2)), acos: () => neg(pow(sub(ONE, pow(x, TWO)), num(-1, 2))), atan: () => pow(add(ONE, pow(x, TWO)), MINUS) }[e.f]();
+      const x = e.x, d = { sin: () => fn('cos', x), cos: () => neg(fn('sin', x)), tan: () => pow(fn('cos', x), num(-2)), ln: () => pow(x, MINUS), abs: () => div(x, e), asin: () => pow(sub(ONE, pow(x, TWO)), num(-1, 2)), acos: () => neg(pow(sub(ONE, pow(x, TWO)), num(-1, 2))), atan: () => pow(add(ONE, pow(x, TWO)), MINUS), erf: () => mul(TWO, pow(PI, num(-1, 2)), pow(E, neg(pow(x, TWO)))), erfi: () => mul(TWO, pow(PI, num(-1, 2)), pow(E, pow(x, TWO))), Si: () => div(fn('sin', x), x), Ci: () => div(fn('cos', x), x), Ei: () => div(pow(E, x), x) }[e.f]();
       return mul(d, diff(x, v));
     }
   }
@@ -66,11 +66,28 @@ function anti(f, v, deep) {
     const a = linear(f.x, v), u = f.x;
     if (a) { const g = { sin: () => neg(fn('cos', u)), cos: () => fn('sin', u), tan: () => neg(fn('ln', fn('abs', fn('cos', u)))), ln: () => sub(mul(u, f), u), asin: () => add(mul(u, f), sqrt(sub(ONE, pow(u, TWO)))), acos: () => sub(mul(u, f), sqrt(sub(ONE, pow(u, TWO)))), atan: () => sub(mul(u, f), mul(HALF, fn('ln', add(ONE, pow(u, TWO))))), abs: () => mul(HALF, u, f) }[f.f]; if (g) return div(g(), a); }
   }
+  const N = attempt(() => named(f, v)); if (N) return N;
   const R = attempt(() => rational(f, v)); if (R) return R;
   const S = attempt(() => bySwap(f, v, deep)); if (S) return S;
   const P = attempt(() => byParts(f, v, deep)); if (P) return P;
   const open = expand(f); if (!same(open, f)) return anti(open, v, deep + 1);
   return attempt(() => byNewLetter(f, v, deep));
+}
+/** Areas with names of their own: e^(−x²), sin(x)/x, cos(x)/x, eˣ/x and 1/ln(x). */
+function named(f, v) {
+  const x = sym(v);
+  if (f.t === 'pow' && !has(f.b, v)) {
+    const r = ratio(f.e, v); if (!r || r[1].length !== 1 || r[0].length !== 3) return null;
+    const L = fn('ln', f.b), [C, B, A] = r[0].map(c => mul(div(c, r[1][0]), L)); if (!isConst(A) || !isConst(B)) return null; const down = ev(A) < 0, s = sqrt(down ? neg(A) : A), k = div(mul(HALF, sqrt(PI)), s), u = add(mul(s, x), div(down ? neg(B) : B, mul(TWO, s)));
+    return mul(k, pow(E, sub(C, div(pow(B, TWO), mul(num(4), A)))), fn(down ? 'erf' : 'erfi', u));
+  }
+  if (f.t === 'pow' && same(f.e, MINUS) && f.b.t === 'fn' && f.b.f === 'ln') { const a = linear(f.b.x, v); return a && div(fn('Ei', f.b), a); }
+  if (f.t === 'mul' && f.a.length === 2) {
+    const i = f.a.findIndex(t => t.t === 'pow' && same(t.e, MINUS) && t.b.v === v), g = f.a[1 - i]; if (i < 0) return null;
+    if (g.t === 'fn' && (g.f === 'sin' || g.f === 'cos') && ratio(g.x, v) && linear(g.x, v) && isZero(subst(g.x, v, ZERO))) return fn(g.f === 'sin' ? 'Si' : 'Ci', g.x);
+    if (g.t === 'pow' && !has(g.b, v) && linear(g.e, v) && isZero(subst(g.e, v, ZERO))) return fn('Ei', mul(g.e, fn('ln', g.b)));
+  }
+  return null;
 }
 /** Classic swaps that turn roots, sines and cosines into plain fractions of a new letter. */
 function byNewLetter(f, v, deep) {
@@ -98,6 +115,9 @@ function byParts(f, v, deep) {
   const log = list.find(t => t.t === 'fn' && ['ln', 'atan', 'asin'].includes(t.f)) ?? list.find(t => t.t === 'pow' && t.b.t === 'fn' && t.b.f === 'ln' && isInt(t.e) && t.e.n > 0n);
   if (log) { const rest = mul(...list.filter(t => t !== log)), G = rest === f ? null : anti(rest, v, deep + 1); if (!G) return null; const H = anti(tidy(mul(G, diff(log, v))), v, deep + 1); return H && sub(mul(G, log), H); }
   const wave = list.filter(t => (t.t === 'fn' && ['sin', 'cos'].includes(t.f) && linear(t.x, v)) || (t.t === 'pow' && !has(t.b, v) && linear(t.e, v))), poly = mul(...list.filter(t => !wave.includes(t)));
+  // xⁿ·e^(−x²): take one x with the exponential, and the power drops by two.
+  const bell = list.find(t => t.t === 'pow' && !has(t.b, v) && !linear(t.e, v)), q = bell && ratio(bell.e, v), rest = bell && mul(...list.filter(t => t !== bell)), n = rest?.v === v ? 1 : rest?.t === 'pow' && rest.b.v === v && isInt(rest.e) ? Number(rest.e.n) : 0;
+  if (n > 1 && n < 12 && q && q[1].length === 1 && q[0].length === 3 && isZero(q[0][1])) { const k = div(bell, mul(TWO, div(q[0][2], q[1][0]), fn('ln', bell.b))), low = pow(x, num(n - 1)), H = anti(tidy(mul(diff(low, v), k)), v, deep + 1); return H && sub(mul(low, k), H); }
   if (wave.length === 1 && has(poly, v)) { const r = ratio(poly, v); if (!r || r[1].length > 1) return null; const G = anti(wave[0], v, deep + 1), H = anti(expand(mul(diff(poly, v), G)), v, deep + 1); return H && sub(mul(poly, G), H); }
   if (wave.length === 2 && !has(poly, v)) {
     const ex = wave.find(t => t.t === 'pow'), tr = wave.find(t => t.t === 'fn');
@@ -177,7 +197,7 @@ export function definite(f, v, a, b) {
   const A = infinite(a) * Infinity || ev(a), B = infinite(b) * Infinity || ev(b), g = x => ev(f, { [v]: x });
   if (A !== B && blowsUp(g, Math.min(A, B), Math.max(A, B)).length) fail('This integral has no finite value: the curve shoots off to infinity in between.');
   const check = area(g, A, B), exact = F && attempt(() => tidy(ends()));
-  if (exact) { if (infinite(exact)) return { value: exact }; if (close(ev(exact), check, 1e-5)) return { value: exact }; if (Number.isNaN(check) && F && Number.isFinite(ev(exact)) && !Number.isFinite(A + B)) { const far = x => area(g, Number.isFinite(A) ? A : -x, Number.isFinite(B) ? B : x); if (close(far(200), ev(exact), 2e-2)) return { value: exact }; } }
+  if (exact) { if (infinite(exact)) return { value: exact }; if (/\b(erfi?|Si|Ci|Ei)\[/.test(exact.k) && close(ev(exact), check, 1e-5)) return { near: ev(exact) }; if (close(ev(exact), check, 1e-5)) return { value: exact }; if (Number.isNaN(check) && F && Number.isFinite(ev(exact)) && !Number.isFinite(A + B)) { const far = x => area(g, Number.isFinite(A) ? A : -x, Number.isFinite(B) ? B : x); if (close(far(200), ev(exact), 2e-2)) return { value: exact }; } }
   // The bell curve: no ordinary formula, but its whole area is known.
   const [c, r] = splitCoef(f), q = r.t === 'pow' && r.b.v === 'e' ? ratio(r.e, v) : null;
   if (q && q[1].length === 1 && q[0].length === 3 && isZero(q[0][0]) && isZero(q[0][1]) && isNum(q[0][2]) && q[0][2].n < 0n) { const whole = mul(c, sqrt(div(PI, neg(q[0][2])))), sides = (B === Infinity ? 1 : 0) + (A === -Infinity ? 1 : 0); if (sides === 2) return { value: whole }; if (sides === 1 && (A === 0 || B === 0)) return { value: mul(HALF, whole) }; }
@@ -240,6 +260,7 @@ function exact(f, v, a, want, deep) {
   if (low) { const [p, q] = low; if (inf) { if (p.length < q.length) return ZERO; if (p.length === q.length) return div(p.at(-1), q.at(-1)); return null; } const g = div(unpoly(p, sym(v)), unpoly(q, sym(v))); const r = attempt(() => subst(g, v, a)); if (r) return r; }
   if (f.t === 'pow' && has(f.e, v)) { const z = mul(f.e, fn('ln', f.b)), w = f.b.v === 'e' ? f.e : z, l = attempt(() => part(w, v, a, deep + 1)); if (l) return infinite(l) < 0 ? ZERO : infinite(l) ? null : pow(E, l); }
   if (f.t === 'fn' && f.f === 'atan') { const l = attempt(() => part(f.x, v, a, deep + 1)); if (l) return infinite(l) ? mul(num(infinite(l), 2), PI) : fn('atan', l); }
+  if (f.t === 'fn' && ['erf', 'Si', 'Ci'].includes(f.f)) { const l = attempt(() => part(f.x, v, a, deep + 1)); if (l && infinite(l)) return f.f === 'erf' ? num(infinite(l)) : f.f === 'Si' ? mul(num(infinite(l), 2), PI) : ZERO; }
   if (f.t === 'fn' || (f.t === 'pow' && !has(f.e, v))) { const l = attempt(() => part(f.t === 'fn' ? f.x : f.b, v, a, deep + 1)); if (l && !infinite(l)) return f.t === 'fn' ? fn(f.f, l) : pow(l, f.e); }
   if (f.t === 'add' || f.t === 'mul') { const l = f.a.map(t => attempt(() => part(t, v, a, deep + 1))); if (l.every(t => t && !infinite(t))) return f.t === 'add' ? add(...l) : mul(...l); }
   // √A − √B: multiply by the partner

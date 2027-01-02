@@ -12,11 +12,11 @@ const shapesOf = svg => [...svg.matchAll(/<(rect|circle|polyline)([^>]*)\/>/g)].
 
 const ICON = { pen: '<path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 013 3L8 18.8z"/><path d="M14.5 6l3 3"/>', eraser: '<path d="M8.5 19.5l-4-4a1.8 1.8 0 010-2.6l8.4-8.4a1.8 1.8 0 012.6 0l4 4a1.8 1.8 0 010 2.6l-8.4 8.4z"/><path d="M8.7 8.7l6.6 6.6M8.5 19.5H20"/>', select: '<path d="M5 3.5l14 7.2-6 1.8-2.3 6z"/>', hand: '<path d="M8 12V5.7a1.5 1.5 0 013 0V11m0-.5V4.5a1.5 1.5 0 013 0V11m0-.5V6a1.5 1.5 0 013 0v7.5c0 4-2.3 6.5-5.7 6.5-2.6 0-4-1.1-5.3-3.2L4 13.4a1.5 1.5 0 012.5-1.6L8 13.6"/>', undo: '<path d="M8.5 5L4 9.5 8.5 14M4.5 9.5h9.5a5 5 0 010 10h-3"/>', redo: '<path d="M15.5 5L20 9.5 15.5 14M19.5 9.5H10a5 5 0 000 10h3"/>', clear: '<path d="M5 7h14M10 7V4.5h4V7M7 7l.8 12.5h8.400L17 7M10.5 10.5v6M13.5 10.5v6"/>', fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>' };
 const TOOLS = [['pen', 'Pen', 'P'], ['eraser', 'Eraser', 'E'], ['select', 'Select', 'V'], ['hand', 'Move the board', 'H']];
-const CSS = `.ink-board .mi{font-family:inherit}.ink-board{position:relative;overflow:hidden;touch-action:none;outline:none}.ink-board>canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
-.ink-bar{position:absolute;left:50%;bottom:14px;translate:-50% 0;display:flex;gap:2px;padding:5px;border-radius:12px;background:var(--ink-bar,#fff);color:var(--ink-bar-text,#1e1e1e);border:1px solid var(--default-border-color,#e2e2e2);z-index:2;user-select:none;-webkit-user-select:none}
-.ink-bar button{all:unset;box-sizing:border-box;width:38px;height:38px;display:grid;place-items:center;border-radius:8px;cursor:pointer;}.ink-bar button:hover{background:color-mix(in srgb,currentColor 9%,transparent)}.ink-bar button[aria-pressed=true]{background:var(--ink-bar-text,#1e1e1e);color:var(--ink-bar,#fff)}.ink-bar button:focus-visible{outline:2px solid #2f5fe0;outline-offset:1px}.ink-bar button[disabled]{opacity:.3;cursor:default;background:none}
+const CSS = `.ink-board .mi{font-family:inherit}.ink-board{position:relative;overflow:hidden;touch-action:none;outline:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}.ink-board>canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.ink-bar{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));max-width:calc(100% - 12px);translate:-50% 0;display:flex;gap:2px;padding:5px;border-radius:12px;background:var(--ink-bar,#fff);color:var(--ink-bar-text,#1e1e1e);border:1px solid var(--default-border-color,#e2e2e2);z-index:2;user-select:none;-webkit-user-select:none}
+.ink-bar button{all:unset;box-sizing:border-box;flex:0 1 38px;width:38px;min-width:0;height:38px;display:grid;place-items:center;border-radius:8px;cursor:pointer;}.ink-bar button:hover{background:color-mix(in srgb,currentColor 9%,transparent)}.ink-bar button[aria-pressed=true]{background:var(--ink-bar-text,#1e1e1e);color:var(--ink-bar,#fff)}.ink-bar button:focus-visible{outline:2px solid #2f5fe0;outline-offset:1px}.ink-bar button[disabled]{opacity:.3;cursor:default;background:none}
 .ink-bar svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.ink-bar i{width:1px;margin:6px 4px;background:currentColor;opacity:.15}.ink-panel{position:absolute;right:14px;bottom:14px;z-index:2;pointer-events:none}
-@media(max-width:760px){.ink-panel{bottom:72px}}@media(prefers-reduced-motion:reduce){.ink-bar button{transition:none}}`;
+@media(max-width:760px){.ink-panel{bottom:72px}}@media(pointer:coarse){.ink-bar button{flex-basis:44px;width:44px;height:44px}.ink-bar svg{width:23px;height:23px}}@media(prefers-reduced-motion:reduce){.ink-bar button{transition:none}}`;
 
 /**
  * const board = createBoard(document.querySelector('#board'));
@@ -27,7 +27,7 @@ export function createBoard(host, options = {}) {
   const canvas = document.createElement('canvas'), still = () => !o.animate || matchMedia('(prefers-reduced-motion: reduce)').matches;
   let g = canvas.getContext('2d'); const withContext = (k, f) => { const was = g; g = k; try { f(); } finally { g = was; } };
   host.classList.add('ink-board'); if (!host.hasAttribute('tabindex')) host.tabIndex = 0; host.append(canvas); addStyle(host, CSS); canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', 'Whiteboard for handwritten maths');
-  let ink = [], ours = new Map(), past = [], future = [], selected = new Set(), cam = { x: 0, y: 0, z: 1 }, tool = o.tool, W = 0, H = 0, frame = 0, free = 0, dead = false, penSeen = false, act = null, robot = null; const subs = new Set(), touch = new Map(), changed = new Set();
+  let ink = [], ours = new Map(), past = [], future = [], selected = new Set(), cam = { x: 0, y: 0, z: 1 }, tool = o.tool, W = 0, H = 0, frame = 0, free = 0, dead = false, penSeen = false, act = null, tapped = null, robot = null; const subs = new Set(), touch = new Map(), changed = new Set();
   const now = () => performance.now(), draw = () => { if (!frame && !dead) frame = requestAnimationFrame(paint); }, tell = () => { for (const f of [...subs]) f(); for (const f of changed) f(); sync(); draw(); };
   const set = (next, note = true) => { if (note) { past.push(ink); if (past.length > 200) past.shift(); future = []; } ink = next; const ids = new Set(ink.map(s => s.id)); selected = new Set([...selected].filter(i => ids.has(i))); save(); tell(); };
   /** The ink, and the answers that were accepted. */
@@ -74,7 +74,7 @@ export function createBoard(host, options = {}) {
   // ---- what the shared part asks ----
   const board = {
     ink: () => ink.map(s => ({ id: s.id, version: s.v, points: s.points.map(p => [p[0], p[1]]) })), version: () => ink.map(s => s.id + s.v).join(), ours: () => [...ours.values()].map(s => ({ id: s.id, box: s.box, data: s.data })), others: () => [], selected: () => [...selected],
-    skin: () => o.graphColors ? { ...PLAIN, live: { colors: o.graphColors } } : PLAIN, busy: () => !!act || !!robot, view: () => ({ zoom: cam.z, x: cam.x, y: cam.y, w: (W || host.clientWidth) / cam.z, h: (H || host.clientHeight) / cam.z }), watch: f => { subs.add(f); return () => subs.delete(f); },
+    skin: () => o.graphColors ? { ...PLAIN, live: { colors: o.graphColors } } : PLAIN, busy: () => (!!act && !(act.pan && !act.moved)) || !!robot, drawing: () => tool === 'pen', menus: () => ({ root: host, list: host.querySelectorAll('.ink-bar, .mi-open') }), view: () => ({ zoom: cam.z, x: cam.x, y: cam.y, w: (W || host.clientWidth) / cam.z, h: (H || host.clientHeight) / cam.z }), watch: f => { subs.add(f); return () => subs.delete(f); },
     hide(id, on) { const s = ours.get(id); if (s) { ours.set(id, { ...s, hidden: on }); draw(); } },
     pen: like => ({ color: o.answer, width: like.map(i => ink.find(s => s.id === i)?.width ?? o.width).sort((p, q) => p - q)[like.length >> 1] ?? o.width }),
     change(add, gone, { undo: noted = false } = {}) {
@@ -89,7 +89,7 @@ export function createBoard(host, options = {}) {
   };
   const panel = o.panel ? (() => { const d = document.createElement('div'); d.className = 'ink-panel'; host.append(d); return mountPanel(d, () => maths); })() : null;
   let maths = null, still_ = true, room = 0; const heard = s => { panel?.update(s); if (still_ && s.lines.length) queueMicrotask(tidy); o.onUpdate?.(s); };
-  maths = attach(board, { degrees: o.degrees, on: o.on, graphs: o.graphs, delay: o.delay, storage: o.storage, animate: false, cover: () => host.querySelector('.ink-panel > *'), onUpdate: heard }); panel?.update(maths.state);
+  maths = attach(board, { degrees: o.degrees, on: o.on, graphs: o.graphs, delay: o.delay, storage: o.storage, animate: false, onUpdate: heard }); panel?.update(maths.state);
 
   // ---- keeping everything in sight ----
   const all = () => [...ink.map(s => boxOf(s.points)), ...[...ours.values()].map(s => s.box)];
@@ -104,35 +104,46 @@ export function createBoard(host, options = {}) {
   // ---- the person's hand ----
   const wipe = p => { const r = 9 / cam.z, hit = ink.filter(s => inside(p, boxOf(s.points), r) && touches(p, s.points, r)); if (hit.length) { if (!act.noted) { past.push(ink); future = []; act.noted = true; } const ids = new Set(hit.map(s => s.id)); ink = ink.filter(s => !ids.has(s.id)); } let any = hit.length > 0;
     for (const s of [...ours.values()]) if (s.kind === 'graph' ? inside(p, s.box) : inside(p, s.box, r) && touches(p, s.points, r)) { any = true; for (const q of [...ours.values()]) if (q === s || (s.group && q.group === s.group)) ours.delete(q.id); } if (any) { save(); draw(); } };
+  /** Takes back what an unfinished movement has done so far. */
+  const undone = () => { if (act?.noted) set(ink, false); else if (act?.moved && act.from) ink = act.from; act = null; };
   const start = e => {
     still_ = false;
-    if (e.button > 1) return; o.onStart?.(); if (robot) return; if (e.pointerType === 'pen') penSeen = true; if (o.keys) host.focus({ preventScroll: true }); try { canvas.setPointerCapture(e.pointerId); } catch {}
-    if (e.pointerType === 'touch') { touch.set(e.pointerId, [e.clientX, e.clientY]); if (touch.size === 2) { act = { pinch: true }; draw(); return; } if (touch.size > 2) return; }
-    const p = world(e), kind = e.button === 1 || (e.pointerType === 'touch' && penSeen) ? 'hand' : tool;
+    const rub = e.pointerType === 'pen' && (e.button === 5 || e.button === 2); if (e.button > 1 && !rub) return; o.onStart?.(); if (robot) return; if (o.keys) host.focus({ preventScroll: true }); try { canvas.setPointerCapture(e.pointerId); } catch {}
+    if (e.pointerType === 'pen') { penSeen = true; if (act) { undone(); touch.clear(); tapped = null; } }      // the hand landed before the pen did
+    if (e.pointerType === 'touch') {
+      if (act?.pen) return; touch.set(e.pointerId, [e.clientX, e.clientY]); if (touch.size === 1) tapped = { at: now(), most: 1, far: 0 }; else if (tapped) tapped.most = touch.size;
+      if (touch.size === 2) { undone(); act = { pinch: true }; draw(); return; } if (touch.size > 2) return;
+    }
+    const p = world(e), kind = rub ? 'eraser' : e.button === 1 || (e.pointerType === 'touch' && penSeen && tool !== 'select') ? 'hand' : tool;
     if (kind === 'pen') act = { points: [e.pointerType === 'pen' ? [...p, e.pressure] : p] }; else if (kind === 'eraser') { act = { erase: true }; wipe(p); } else if (kind === 'hand') act = { pan: [e.clientX, e.clientY] };
     else { const r = 10 / cam.z, hit = [...ink].reverse().find(s => inside(p, boxOf(s.points), r) && touches(p, s.points, r)), mine = [...ours.values()].reverse().find(s => s.kind === 'graph' ? inside(p, s.box) : inside(p, s.box, r) && touches(p, s.points, r));
       if (hit) { if (!selected.has(hit.id)) { const sym = maths.state.lines.flatMap(l => l.symbols).find(s => s.ids.includes(hit.id)); selected = new Set([...(e.shiftKey ? selected : []), ...(sym?.ids ?? [hit.id])]); tell(); } act = { drag: p, from: ink }; } else if (mine) act = { carry: p, ids: mine.group ? [...ours.values()].filter(s => s.group === mine.group).map(s => s.id) : [mine.id] }; else { if (selected.size) { selected = new Set(); tell(); } act = { from: p, box: { x: p[0], y: p[1], w: 0, h: 0 } }; } }
-    draw();
+    act.by = e.pointerId; act.pen = e.pointerType === 'pen'; draw();
   };
   const shift = (s, x, y) => ({ ...s, points: s.points?.map(p => [p[0] + x, p[1] + y, ...p.slice(2)]), ...(s.box ? { box: { ...s.box, x: s.box.x + x, y: s.box.y + y } } : {}) });
   const move = e => {
-    if (touch.has(e.pointerId) && act?.pinch) { const a = [...touch.values()]; touch.set(e.pointerId, [e.clientX, e.clientY]); const b = [...touch.values()]; if (a.length < 2) return; const mid = q => [(q[0][0] + q[1][0]) / 2, (q[0][1] + q[1][1]) / 2], far = q => Math.hypot(q[0][0] - q[1][0], q[0][1] - q[1][1]), m = mid(a), n = mid(b); cam = { ...cam, x: cam.x - (n[0] - m[0]) / cam.z, y: cam.y - (n[1] - m[1]) / cam.z }; zoomAt(far(b) / (far(a) || 1), n[0], n[1]); return; }
-    if (!act || act.pinch) return; const p = world(e);
-    if (act.points) { const all = e.getCoalescedEvents?.() ?? []; for (const q of all.length ? all : [e]) { const w = world(q), l = act.points.at(-1); if (Math.hypot(w[0] - l[0], w[1] - l[1]) * cam.z > .8) act.points.push(q.pointerType === 'pen' ? [...w, q.pressure] : w); } } else if (act.erase) wipe(p); else if (act.pan) { cam = { ...cam, x: cam.x - (e.clientX - act.pan[0]) / cam.z, y: cam.y - (e.clientY - act.pan[1]) / cam.z }; act.pan = [e.clientX, e.clientY]; }
+    if (touch.has(e.pointerId) && act?.pinch) { const a = [...touch.values()]; touch.set(e.pointerId, [e.clientX, e.clientY]); const b = [...touch.values()]; if (a.length < 2) return; if (tapped) tapped.far += Math.hypot(e.clientX - a[[...touch.keys()].indexOf(e.pointerId)][0], e.clientY - a[[...touch.keys()].indexOf(e.pointerId)][1]); const mid = q => [(q[0][0] + q[1][0]) / 2, (q[0][1] + q[1][1]) / 2], far = q => Math.hypot(q[0][0] - q[1][0], q[0][1] - q[1][1]), m = mid(a), n = mid(b); cam = { ...cam, x: cam.x - (n[0] - m[0]) / cam.z, y: cam.y - (n[1] - m[1]) / cam.z }; zoomAt(far(b) / (far(a) || 1), n[0], n[1]); return; }
+    if (!act || act.pinch || act.by !== e.pointerId) return; const p = world(e);
+    if (act.points) { const all = e.getCoalescedEvents?.() ?? []; for (const q of all.length ? all : [e]) { const w = world(q), l = act.points.at(-1); if (Math.hypot(w[0] - l[0], w[1] - l[1]) * cam.z > .8) act.points.push(q.pointerType === 'pen' ? [...w, q.pressure] : w); } } else if (act.erase) wipe(p); else if (act.pan) { if (!act.moved && Math.hypot(e.clientX - act.pan[0], e.clientY - act.pan[1]) < 5) return; act.moved = true; cam = { ...cam, x: cam.x - (e.clientX - act.pan[0]) / cam.z, y: cam.y - (e.clientY - act.pan[1]) / cam.z }; act.pan = [e.clientX, e.clientY]; }
     else if (act.drag) { const x = p[0] - act.drag[0], y = p[1] - act.drag[1]; if (act.moved || Math.hypot(x, y) * cam.z > 3) { act.moved = true; ink = act.from.map(s => selected.has(s.id) ? { ...shift(s, x, y), v: s.v + 1 } : s); } } else if (act.carry) { const x = p[0] - act.carry[0], y = p[1] - act.carry[1]; act.carry = p; for (const id of act.ids) { const s = ours.get(id); if (s) ours.set(id, shift(s, x, y)); } } else if (act.box) act.box = boxOf([act.from, p]);
     draw();
   };
   const stop = e => {
-    touch.delete(e.pointerId); const a = act; if (!a || (a.pinch && touch.size)) return; act = null; if (a.carry) save(); if (a.points) set([...ink, make(a.points)]); else if (a.noted) set(ink, false); else if (a.moved) { const next = ink; ink = a.from; set(next); } else if (a.box) { const b = a.box; selected = new Set(ink.filter(s => { const q = boxOf(s.points); return inside([q.x, q.y], b) && inside([q.x + q.w, q.y + q.h], b); }).map(s => s.id)); tell(); } draw();
+    touch.delete(e.pointerId); const a = act; if (!a || (a.pinch ? touch.size : a.by !== e.pointerId)) return; act = null;
+    // Two fingers tapped together undo, three redo, as in other tablet apps.
+    if (a.pinch) { if (tapped && now() - tapped.at < 350 && tapped.far < 24) tapped.most === 2 ? undo() : tapped.most === 3 && redo(); tapped = null; draw(); return; }
+    if (a.carry) save(); if (a.points) set([...ink, make(a.points)]); else if (a.noted) set(ink, false); else if (a.drag && a.moved) { const next = ink; ink = a.from; set(next); } else if (a.box) { const b = a.box; selected = new Set(ink.filter(s => { const q = boxOf(s.points); return inside([q.x, q.y], b) && inside([q.x + q.w, q.y + q.h], b); }).map(s => s.id)); tell(); } draw();
   };
-  const cancel = e => { touch.delete(e.pointerId); if (act?.noted) set(ink, false); else if (act?.moved) ink = act.from; act = null; draw(); };
+  const cancel = e => { touch.delete(e.pointerId); if (act?.pinch ? touch.size : act && act.by !== e.pointerId) return; undone(); draw(); };
   function zoomAt(f, X, Y) { const r = canvas.getBoundingClientRect(), x = X - r.left, y = Y - r.top, z = Math.max(.15, Math.min(6, cam.z * f)); cam = { x: cam.x + x / cam.z - x / z, y: cam.y + y / cam.z - y / z, z }; draw(); }
   const wheel = e => { if (!o.wheel) return; still_ = false; e.preventDefault(); if (e.ctrlKey || e.metaKey) zoomAt(Math.exp(-Math.max(-40, Math.min(40, e.deltaY)) * .01), e.clientX, e.clientY); else { cam = { ...cam, x: cam.x + e.deltaX / cam.z, y: cam.y + e.deltaY / cam.z }; draw(); } };
   // A step is the ink before it, or the answer that was accepted.
   const undo = () => { if (!past.length || robot) return; const p = past.pop(); if (p.all) { future.push({ again: true }); ours = p.all; set(p.ink, false); return; } if (p.came) { future.push(p); for (const s of p.came) ours.delete(s.id); save(); sync(); draw(); return; } future.push(ink); set(p, false); }, redo = () => { if (!future.length || robot) return; const p = future.pop(); if (p.again) { const f = future; api.clear(); future = f; sync(); return; } if (p.came) { past.push(p); for (const s of p.came) ours.set(s.id, s); save(); sync(); draw(); return; } past.push(ink); set(p, false); };
   const remove = () => { if (selected.size) set(ink.filter(s => !selected.has(s.id))); };
   const key = e => { if (!o.keys || e.composedPath().some(n => n.tagName === 'INPUT')) return; const k = e.key.toLowerCase(), cmd = e.metaKey || e.ctrlKey; if (cmd && k === 'z') { e.shiftKey ? redo() : undo(); } else if (cmd && k === 'y') redo(); else if (!cmd && (k === 'backspace' || k === 'delete')) remove(); else if (!cmd && !e.altKey) { const t = TOOLS.find(t => t[2].toLowerCase() === k); if (!t) return; pick(t[0]); } else return; e.preventDefault(); e.stopPropagation(); };
-  canvas.addEventListener('pointerdown', start); canvas.addEventListener('pointermove', move); canvas.addEventListener('pointerup', stop); canvas.addEventListener('pointercancel', cancel); canvas.addEventListener('wheel', wheel, { passive: false }); host.addEventListener('keydown', key);
+  canvas.addEventListener('pointerdown', start); canvas.addEventListener('pointermove', move); canvas.addEventListener('pointerup', stop); canvas.addEventListener('pointercancel', cancel); canvas.addEventListener('wheel', wheel, { passive: false });
+  // Without this, an iPad takes quick pencil strokes for itself, and a long press opens menus.
+  for (const t of ['touchstart', 'touchmove']) canvas.addEventListener(t, e => e.cancelable && e.preventDefault(), { passive: false }); canvas.addEventListener('contextmenu', e => e.preventDefault()); host.addEventListener('keydown', key);
 
   // ---- buttons ----
   const buttons = {}; let bar = null;
@@ -140,7 +151,7 @@ export function createBoard(host, options = {}) {
   const sync = () => { for (const [t] of TOOLS) buttons[t]?.setAttribute('aria-pressed', t === tool); if (buttons.undo) { buttons.undo.disabled = !past.length; buttons.redo.disabled = !future.length; buttons.clear.disabled = buttons.fit.disabled = !ink.length && !ours.size; } };
   if (o.toolbar) { bar = document.createElement('div'); bar.className = 'ink-bar'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Drawing tools');
     const add = (id, label, act) => { const b = document.createElement('button'); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label); setHTML(b, `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[id]}</svg>`, label[0]); b.onclick = act; buttons[id] = b; bar.append(b); }, gap = () => bar.append(document.createElement('i'));
-    for (const [t, label, k] of TOOLS) add(t, `${o.labels?.[t] ?? label} (${k})`, () => pick(t)); add('fit', 'Show everything', () => fit()); gap(); add('undo', 'Undo', undo); add('redo', 'Redo', redo); add('clear', 'Clear the board', () => api.clear()); if (o.onClose) { gap(); add('close', 'Close', o.onClose); } host.append(bar); }
+    for (const [t, label, k] of TOOLS) add(t, `${o.labels?.[t] ?? label} (${k})`, e => { if (t === 'pen' && e.pointerType === 'touch') penSeen = false; pick(t); }); add('fit', 'Show everything', () => fit()); gap(); add('undo', 'Undo', undo); add('redo', 'Redo', redo); add('clear', 'Clear the board', () => api.clear()); if (o.onClose) { gap(); add('close', 'Close', o.onClose); } host.append(bar); }
   const watch = new ResizeObserver(() => { const w = host.clientWidth; if (room && w !== room) { still_ = true; tidy(); } room = w; draw(); }); watch.observe(host);
 
   const api = {

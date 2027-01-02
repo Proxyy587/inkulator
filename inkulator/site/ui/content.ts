@@ -3,6 +3,7 @@ export const EXAMPLES: [string, string][] = [['equation', '3x + 5 = 20'], ['quad
 export const FAQ: [string, string][] = [
   ['Does my writing leave my computer?', 'No. Reading and solving both happen inside the page. There is no server, no account and no tracking.'],
   ['How often is it right?', 'On handwriting it had never seen, it named 95.2% of single symbols correctly and read 8 to 9 out of 10 whole lines perfectly. A small panel shows what it read, so you can spot a mistake. Correct a symbol once and it remembers.'],
+  ['Does it work on an iPad or a phone?', 'Yes, with our own board. Open the playground, press Full screen, then add the page to your home screen. It works without the internet after that. Write with a pencil or a finger, and tap the faint answer to keep it. The browser extension is for computers.'],
   ['What if I write at an angle?', 'That works. On lines slanted by 25 degrees, about 3 in 4 were read perfectly, and the answer follows your slope.'],
   ['What can’t it do?', 'Word problems, complex numbers, eigenvalues and differential equations. If it can’t solve a line, it says so and does not guess.'],
 ];

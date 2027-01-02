@@ -10,7 +10,9 @@ Upload `extension/inkulator-extension.zip`.
 
 **Description**
 
-Write a line of maths with the pen on excalidraw.com or tldraw.com and pause. The answer appears faintly next to it, in your own handwriting. Press Tab, click it or tap it to keep it. Press Esc, or just keep writing, to leave it out.
+Write a line of maths with the pen on excalidraw.com or tldraw.com and pause. The answer appears faintly next to it, in your own handwriting. Press Tab, or tap the answer with your pen, finger or mouse, to keep it. Press Esc, or just keep writing, to leave it out.
+
+Made for pens too: on a touchscreen laptop or a Chromebook the buttons are large enough for a finger, and your palm does not disturb the writing.
 
 It can do:
 • Equations, inequalities and several equations at once

@@ -122,7 +122,15 @@ export function createReader({ model = defaultModel, samples = {}, minDot = 6, t
     return { hits, best };
   };
 
+  // While someone writes, the same strokes are looked at again and again. Each group is judged once.
+  const prints = new WeakMap(), print = s => { let p = prints.get(s); if (!p) { let a = 5381, b = 52711; for (const [x, y] of s) { a = Math.imul(a, 33) ^ Math.round(x * 64); b = Math.imul(b, 31) ^ Math.round(y * 64); a = Math.imul(a, 33) ^ b; } prints.set(s, p = (a >>> 0).toString(36) + '.' + (b >>> 0).toString(36) + '.' + s.length); } return p; };
+  let judged = new Map(), older = new Map();
   function classify(strokes) {
+    const k = strokes.map(print).join(); let r = judged.get(k); if (r) return r;
+    r = older.get(k) ?? judge(strokes); judged.set(k, r); if (judged.size > 6000) { older = judged; judged = new Map(); } return r;
+  }
+  const unsure = () => { judged = new Map(); older = new Map(); };
+  function judge(strokes) {
     const f = features(strokes), p = predict(f), score = new Map();
     let trust = 0;
     if (saved.size) {
@@ -257,9 +265,9 @@ export function createReader({ model = defaultModel, samples = {}, minDot = 6, t
       if (!label || !s.length) throw new Error('teach() needs a label and at least one stroke');
       const list = saved.get(label) ?? [];
       list.push({ strokes: s, f: unit(features(s)) });
-      saved.set(label, list.slice(-12));
+      saved.set(label, list.slice(-12)); unsure();
     },
-    forget(label) { label === undefined ? saved.clear() : saved.delete(label); },
+    forget(label) { unsure(); label === undefined ? saved.clear() : saved.delete(label); },
 
     /** Plain JSON for you to store wherever you like. Pass it back as { samples }. */
     exportSamples: () => Object.fromEntries([...saved].map(([l, e]) => [l, e.map(x => x.strokes)])),

@@ -1,6 +1,6 @@
 # Privacy
 
-Inkulator collects nothing. This page covers the browser extension, the package and the demo pages. Last changed on 31 December 2026.
+Inkulator collects nothing. This page covers the browser extension, the package and the demo pages. Last changed on 1 January 2027.
 
 ## Your writing
 
@@ -12,7 +12,7 @@ Inkulator reads your pen strokes to find maths in them. This happens on your own
 - **Your corrections**, when you tell Inkulator that it read a symbol wrongly.
 - **Your settings**, such as degrees or radians.
 
-On excalidraw.com and tldraw.com this is kept in the browser's storage for that website, next to the board itself. For the clear sheet it is kept in the extension's own storage. It all stays in your browser. What you write on the clear sheet is not saved: it is gone when you close or reload the page.
+On excalidraw.com and tldraw.com this is kept in the browser's storage for that website, next to the board itself. For the clear sheet it is kept in the extension's own storage. It all stays in your browser. What you write on the clear sheet is not saved: it is gone when you close or reload the page. What you write on our own board, on the demo pages, is kept in your browser until you clear it.
 
 Answers you accept become normal drawings on your board. If you share that board, or the whiteboard app saves it online, they go with it like anything else you draw.
 

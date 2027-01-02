@@ -1,0 +1,12 @@
+// A tap keeps an answer, anything else is writing, and a palm never reaches the board while the pen is down.
+import test from 'node:test'; import assert from 'node:assert/strict'; import { mountTaps } from '../../board/src/taps.js';
+function page(find = () => null) {
+  let time = 0; const hears = [], got = [], board = { dispatchEvent: e => send(e) }, PointerEvent = class { constructor(type, init) { Object.assign(this, { type, button: 0, buttons: 0, pointerId: 1, pointerType: 'touch', clientX: 0, clientY: 0 }, init); } composedPath() { return [board]; } preventDefault() {} stopImmediatePropagation() { this.stopped = true; } };
+  const win = { PointerEvent, performance: { now: () => time }, addEventListener: (t, f) => hears.push([t, f]), removeEventListener() {} }, send = e => { for (const [t, f] of hears) if (t === e.type && !e.stopped) f(e); if (!e.stopped) got.push(`${e.type.slice(7)} ${e.clientX}`); };
+  mountTaps({ win, layer: {}, find }); return { got, wait: t => { time += t; }, go: (type, clientX = 0, more) => send(new PointerEvent('pointer' + type, { clientX, buttons: type === 'up' ? 0 : 1, ...more })) };
+}
+test('a short tap keeps the answer and draws nothing', () => { let kept = 0; const p = page(() => () => kept++); p.go('down', 10); p.wait(60); p.go('move', 12); p.go('up', 12); assert.equal(kept, 1); assert.deepEqual(p.got, []); });
+test('writing over the answer reaches the board from its first point', () => { let kept = 0; const p = page(() => () => kept++); p.go('down', 10); p.go('move', 40); p.go('up', 50); assert.equal(kept, 0); assert.deepEqual(p.got, ['down 10', 'move 40', 'up 50']); });
+test('a long press is not a tap', () => { let kept = 0; const p = page(() => () => kept++); p.go('down', 10); p.wait(900); p.go('up', 10); assert.equal(kept, 0); assert.deepEqual(p.got, ['down 10', 'up 10']); });
+test('two fingers still zoom', () => { const p = page(() => () => assert.fail()); p.go('down', 10); p.go('down', 90, { pointerId: 2 }); p.go('move', 5); p.go('up', 5); assert.deepEqual(p.got, ['down 10', 'down 90', 'move 5', 'up 5']); });
+test('a palm is ignored while the pen writes', () => { const p = page(), pen = { pointerId: 7, pointerType: 'pen' }; p.go('down', 10, pen); p.go('down', 300); p.go('move', 20, pen); p.go('move', 301); p.go('up', 301); p.go('up', 30, pen); p.go('down', 50); assert.deepEqual(p.got, ['down 10', 'move 20', 'up 30', 'down 50']); });
