@@ -47,16 +47,19 @@
 [data-theme=dark] .btn-dark { background: #ededed; color: #141414; box-shadow: inset 0 1px 0 #fff, inset 0 -3px 5px -1px #00000038, 0 0 0 1px #0006, 0 2px 4px #0006; }
 [data-theme=dark] .glass { box-shadow: inset 0 1px 0 #ffffff26, 0 0 0 1px #ffffff17, 0 12px 30px -12px #000; } [data-theme=dark] .glass::before { background: #1c1c1e99; }
 
-/* The menu shrinks on scroll. One spring moves every part, so nothing arrives early or late. */
-:root { --spring: linear(0, 0.027, 0.094, 0.185, 0.285, 0.388, 0.486, 0.577, 0.658, 0.728, 0.789, 0.839, 0.88, 0.913, 0.94, 0.96, 0.975, 0.987, 0.995, 1, 1.004, 1.006, 1.007, 1.008, 1.008, 1.007, 1.006, 1.006, 1.005, 1.004, 1.003, 1.003, 1.002, 1.002, 1.001, 1.001, 1); }
-.bar { width: min(100%, 66rem); height: 3rem; padding: 0 .5rem 0 .875rem; transition: width .65s var(--spring), height .65s var(--spring), padding .65s var(--spring), translate .65s var(--spring); will-change: width; }
-.bar > a svg { transition: scale .65s var(--spring); }
-.bar[data-small] { width: min(100%, 23rem); height: 2.625rem; padding: 0 .3125rem 0 .75rem; translate: 0 -.1875rem; }
-.bar[data-small] > a svg { scale: .9; }
-.bar::after { content: ''; position: absolute; inset: 0; z-index: -2; border-radius: inherit; box-shadow: 0 14px 34px -14px #10204066; opacity: 0; transition: opacity .4s ease; } .bar[data-small]::after { opacity: 1; }
-@media (min-width: 920px) { .bar[data-small] { width: min(100%, 45.5rem); } }
-@media (max-width: 420px) { .bar[data-small] { width: min(100%, 19.5rem); } }
-@media (prefers-reduced-motion: reduce) { .bar, .bar::after, .bar > a svg { transition: none; } }
+/* The menu gets smaller on scroll. Starts and lands softly, no bounce. */
+:root { --glide: cubic-bezier(.4, 0, .15, 1); }
+.bar { width: min(100%, 70rem); height: 3rem; padding: 0 .5rem 0 .875rem; transition: width .45s var(--glide), height .45s var(--glide), padding .45s var(--glide); }
+.bar[data-small] { width: min(100%, 20rem); height: 2.625rem; padding: 0 .3125rem 0 .75rem; }
+@media (min-width: 600px) { .bar[data-small] { width: min(100%, 26rem); } }
+@media (min-width: 920px) { .bar[data-small] { width: min(100%, 45rem); } }
+@media (max-width: 420px) { .bar[data-small] { width: min(100%, 16rem); } }
+.name { overflow: hidden; max-width: 6rem; padding-left: .5rem; transition: max-width .45s var(--glide), padding .45s var(--glide), opacity .25s ease; } .bar[data-small] .name { max-width: 0; padding-left: 0; opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .bar, .name { transition: none; } }
+
+/* The feedback window only fades in. */
+.feedback { box-shadow: 0 16px 40px -16px #00000040; } .feedback::backdrop { background: #00000066; } html:has(.feedback[open]) { overflow: hidden; }
+.feedback[open], .feedback[open]::backdrop { animation: fade .15s ease-out; } @keyframes fade { from { opacity: 0; } }
 
 /* One shape rule: what you press is a full pill, what holds things has one soft corner. The board's own tools follow it. */
 :root .ink-bar, :root .ink-bar button { border-radius: 999px; } :root .ink-bar { padding: 3px; } @media (pointer: fine) { :root .ink-bar button { flex-basis: 32px; width: 32px; height: 32px; } :root .ink-bar svg { width: 17px; height: 17px; } } :root .mt { --mi-round: 16px; }

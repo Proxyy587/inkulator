@@ -1,4 +1,4 @@
-import { ArrowRight, Brackets, Check, Divide, Equal, PenLine, Radical } from 'lucide-react';
+import { ArrowRight, Brackets, Check, Coffee, Divide, Equal, MessageCircle, PenLine, Radical } from 'lucide-react';
 import Link from 'next/link';
 import { wide } from '@/components/frame';
 import { Art } from '@/components/art';
@@ -13,7 +13,8 @@ import { Button } from '@/components/ui/button';
 import content from '@/content/pictures.json';
 import { total } from '@/lib/bench';
 import { FAQ } from '@/lib/content';
-import { BOARD, STORE } from '@/lib/links';
+import { FeedbackButton } from '@/components/feedback';
+import { BOARD, COFFEE, STORE } from '@/lib/links';
 
 const P = content.pictures, gap = ' mt-20 sm:mt-24', h2 = 'text-2xl leading-tight font-medium', grey = 'text-muted-foreground';
 const link = 'whitespace-nowrap text-foreground underline decoration-input underline-offset-4 transition-colors hover:decoration-foreground';
@@ -34,20 +35,20 @@ export default function Home() {
         <p className={'mx-auto mt-4 max-w-[28rem] text-base ' + grey}>Write 3x + 5 = 20 on Excalidraw or tldraw. Inkulator writes x = 5 beside it, in your handwriting.</p>
         <div className="mx-auto mt-6 flex flex-wrap justify-center gap-2"><Button asChild size="xl" variant="brand"><a href={STORE}><Chrome className="size-4" />Add to Chrome</a></Button><Button asChild size="xl" variant="secondary"><a href={BOARD}><PenLine className="size-4" aria-hidden="true" />Try the board</a></Button></div>
       </section>
-      <section className="mx-auto mt-8 w-full max-w-[1440px] px-3 sm:px-8">
+      <section className={wide + ' mt-8'}>
         <div className="relative aspect-[900/1500] overflow-hidden rounded-3xl min-[480px]:aspect-[1200/1180] sm:rounded-3xl lg:aspect-[2000/1000]">
-          <div className="absolute inset-0 min-[480px]:hidden"><Art first name="herom" w={900} h={1500} sizes="(min-width: 1440px) 1376px, 95vw" className="size-full object-cover" /></div>
-          <div className="absolute inset-0 hidden min-[480px]:block lg:hidden"><Art first name="heros" w={1200} h={1180} sizes="(min-width: 1440px) 1376px, 95vw" className="size-full object-cover" /></div>
-          <div className="absolute inset-0 hidden lg:block"><Art first name="hero" w={2000} h={1000} sizes="(min-width: 1440px) 1376px, 95vw" className="size-full object-cover" /></div>
-          <div className="absolute inset-x-2.5 top-[17.5%] bottom-2.5 min-[480px]:inset-x-3 min-[480px]:top-[23.5%] min-[480px]:bottom-3 lg:right-[11.5%] lg:left-[10.5%] lg:top-[4%] lg:bottom-[4%]"><LiveBoard /></div>
-          <div className="pointer-events-none absolute inset-0 [clip-path:inset(0_0_70%_60%)] min-[480px]:hidden"><Art first cut name="herom" w={900} h={1500} sizes="(min-width: 1440px) 1376px, 95vw" className="size-full object-cover" /></div>
-          <div className="pointer-events-none absolute inset-0 [clip-path:inset(0_0_60%_65%)] hidden min-[480px]:block lg:hidden"><Art first cut name="heros" w={1200} h={1180} sizes="(min-width: 1440px) 1376px, 95vw" className="size-full object-cover" /></div>
-          <div className="pointer-events-none absolute inset-0 [clip-path:inset(0_0_45%_80%)] hidden lg:block"><Art first cut name="hero" w={2000} h={1000} sizes="(min-width: 1280px) 1216px, 94vw" className="size-full object-cover" /></div>
+          <div className="absolute inset-0 min-[480px]:hidden"><Art first name="herom" w={900} h={1500} sizes="(min-width: 1184px) 1120px, 95vw" className="size-full object-cover" /></div>
+          <div className="absolute inset-0 hidden min-[480px]:block lg:hidden"><Art first name="heros" w={1200} h={1180} sizes="(min-width: 1184px) 1120px, 95vw" className="size-full object-cover" /></div>
+          <div className="absolute inset-0 hidden lg:block"><Art first name="hero" w={2000} h={1000} sizes="(min-width: 1184px) 1120px, 95vw" className="size-full object-cover" /></div>
+          <div className="absolute inset-x-2.5 top-[17.5%] bottom-2.5 min-[480px]:inset-x-3 min-[480px]:top-[23.5%] min-[480px]:bottom-3 lg:inset-x-[11%] lg:top-[4%] lg:bottom-[4%]"><LiveBoard /></div>
+          <div className="pointer-events-none absolute inset-0 [clip-path:inset(0_0_70%_60%)] min-[480px]:hidden"><Art first cut name="herom" w={900} h={1500} sizes="(min-width: 1184px) 1120px, 95vw" className="size-full object-cover" /></div>
+          <div className="pointer-events-none absolute inset-0 [clip-path:inset(0_0_60%_65%)] hidden min-[480px]:block lg:hidden"><Art first cut name="heros" w={1200} h={1180} sizes="(min-width: 1184px) 1120px, 95vw" className="size-full object-cover" /></div>
+          <div className="pointer-events-none absolute inset-0 [clip-path:inset(0_0_45%_80%)] hidden lg:block"><Art first cut name="hero" w={2000} h={1000} sizes="(min-width: 1184px) 1120px, 94vw" className="size-full object-cover" /></div>
         </div>
       </section>
 
       <section className={wide + gap}>
-        <ul className="grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 lg:grid-cols-4">{FACTS.map(([art, t, more]) => <li key={art} className="group"><div className="overflow-hidden rounded-3xl"><Art name={art} w={720} h={720} sizes="(min-width: 1024px) 250px, 46vw" className="h-auto w-full transition-transform duration-500 ease-[cubic-bezier(.2,.8,.2,1)] group-hover:scale-[1.06] group-hover:-rotate-3 motion-reduce:transition-none" /></div><h2 className="mt-3.5 text-[15px] font-medium tracking-normal">{t}</h2><p className={'text-sm ' + grey}>{more}</p></li>)}</ul>
+        <ul className="grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 lg:grid-cols-4">{FACTS.map(([art, t, more]) => <li key={art} className="group"><div className="overflow-hidden rounded-3xl"><Art name={art} w={720} h={720} sizes="(min-width: 1024px) 265px, 46vw" className="h-auto w-full transition-transform duration-500 ease-[cubic-bezier(.2,.8,.2,1)] group-hover:scale-[1.06] group-hover:-rotate-3 motion-reduce:transition-none" /></div><h2 className="mt-3.5 text-[15px] font-medium tracking-normal">{t}</h2><p className={'text-sm ' + grey}>{more}</p></li>)}</ul>
       </section>
 
       <section className={wide + gap + ' grid gap-3 sm:gap-5 lg:grid-cols-[1.45fr_1fr]'}>
@@ -73,14 +74,14 @@ export default function Home() {
       </section>
 
       <section className={wide + gap + ' grid gap-x-20 gap-y-6 lg:grid-cols-[18rem_1fr]'}>
-        <h2 className={h2}>Questions</h2>
+        <div><h2 className={h2}>Questions</h2><p className={'mt-2 ' + grey}>Found a problem, or have an idea?</p><FeedbackButton variant="secondary" className="mt-4"><MessageCircle aria-hidden="true" />Send feedback</FeedbackButton></div>
         <Accordion type="single" collapsible className="lg:-mt-3">{FAQ.map(([q, a]) => <AccordionItem key={q} value={q}><AccordionTrigger className="items-center py-3.5 text-[15px] font-normal hover:no-underline">{q}</AccordionTrigger><AccordionContent className={'max-w-[62ch] pb-5 text-[15px] ' + grey}>{a}</AccordionContent></AccordionItem>)}</Accordion>
       </section>
 
-      <section className={'mx-auto w-full max-w-[1280px] px-3 sm:px-8' + gap}>
+      <section className={wide + gap}>
         <div className="relative flex flex-col gap-7 sm:block">
-          <div className="px-2 sm:absolute sm:top-8 sm:left-8 lg:top-10 lg:left-10 sm:z-10 sm:px-0"><h2 className="text-[clamp(1.9rem,4vw,2.75rem)] leading-none font-medium tracking-[-.045em]">Your turn</h2><div className="mt-5 flex flex-wrap gap-2"><Button asChild size="xl" variant="brand"><a href={STORE}><Chrome className="size-4" />Add to Chrome</a></Button></div></div>
-          <div className="h-72 overflow-hidden rounded-3xl sm:aspect-[2000/774] sm:h-auto sm:rounded-3xl"><Art name="end" w={2000} h={774} sizes="(min-width: 1280px) 1216px, 180vw" className="size-full object-cover object-[78%_50%]" /></div>
+          <div className="sm:absolute sm:top-8 sm:left-8 lg:top-10 lg:left-10 sm:z-10 sm:px-0"><h2 className="text-[clamp(1.9rem,4vw,2.75rem)] leading-none font-medium tracking-[-.045em]">Your turn</h2><div className="mt-5 flex flex-wrap gap-2"><Button asChild size="xl" variant="brand"><a href={STORE}><Chrome className="size-4" />Add to Chrome</a></Button><Button asChild size="xl" variant="secondary"><a href={COFFEE}><Coffee className="size-4" />Buy me a coffee</a></Button></div></div>
+          <div className="h-72 overflow-hidden rounded-3xl sm:aspect-[2000/774] sm:h-auto sm:rounded-3xl"><Art name="end" w={2000} h={774} sizes="(min-width: 1184px) 1120px, 180vw" className="size-full object-cover object-[78%_50%]" /></div>
         </div>
       </section>
     </main>

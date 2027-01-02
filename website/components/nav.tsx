@@ -1,21 +1,22 @@
 'use client';
 import * as React from 'react';
-import { BookOpen, ChartNoAxesColumn, Lightbulb, Menu, PenLine, X } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Github } from '@/components/marks';
+import { openFeedback } from '@/components/feedback';
 import { Button } from '@/components/ui/button';
-import { BOARD, GITHUB } from '@/lib/links';
+import { BOARD, COFFEE, GITHUB } from '@/lib/links';
 
-const PAGES = [['/benchmarks', 'Benchmarks', ChartNoAxesColumn], ['/how', 'How it works', Lightbulb], ['/docs', 'Docs', BookOpen]] as const;
-const wide = 'flex h-8 items-center gap-1.5 rounded-full px-2.5 whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground hover:bg-foreground/6 aria-[current=page]:bg-foreground/8 aria-[current=page]:text-foreground [&>svg]:size-[15px]';
-const row = 'flex h-10 items-center gap-2.5 rounded-full px-3.5 text-sm transition-colors hover:bg-foreground/6 aria-[current=page]:bg-foreground/8 [&>svg]:size-4 [&>svg]:text-muted-foreground';
+const PAGES = [['/benchmarks', 'Benchmarks'], ['/how', 'How it works'], ['/docs', 'Docs']] as const;
+const wide = 'flex h-8 items-center rounded-full px-3 whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground hover:bg-foreground/6 aria-[current=page]:bg-foreground/8 aria-[current=page]:text-foreground';
+const row = 'flex h-10 items-center rounded-full px-3.5 text-sm transition-colors hover:bg-foreground/6 aria-[current=page]:bg-foreground/8';
 
 const Items = ({ look, onPick }: { look: string; onPick?: () => void }) => {
   const now = usePathname();
   return <>
-    <a href={BOARD} className={look} onClick={onPick}><PenLine aria-hidden="true" />Board</a>
-    {PAGES.map(([href, name, Icon]) => <Link key={href} href={href} aria-current={href === now ? 'page' : undefined} className={look} onClick={onPick}><Icon aria-hidden="true" />{name}</Link>)}
+    <a href={BOARD} className={look} onClick={onPick}>Board</a>
+    {PAGES.map(([href, name]) => <Link key={href} href={href} aria-current={href === now ? 'page' : undefined} className={look} onClick={onPick}>{name}</Link>)}
+    <button type="button" aria-haspopup="dialog" className={look} onClick={() => { onPick?.(); openFeedback(); }}>Feedback</button>
   </>;
 };
 
@@ -34,7 +35,7 @@ export function Burger() {
     <div ref={box} className="min-[920px]:hidden">
       <Button ref={button} variant="ghost" size="icon" aria-expanded={open} aria-controls="menu" aria-label={open ? 'Close menu' : 'Open menu'} onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</Button>
       <nav id="menu" aria-label="Pages" inert={!open} className={'absolute inset-x-0 top-full mt-2 grid origin-top gap-0.5 rounded-3xl glass p-2 transition-[opacity,scale] duration-150 ' + (open ? '' : 'pointer-events-none scale-[.97] opacity-0')}>
-        <Items look={row} onPick={() => setOpen(false)} /><a href={GITHUB} className={row}><Github />GitHub</a>
+        <Items look={row} onPick={() => setOpen(false)} /><a href={GITHUB} className={row}>GitHub</a><a href={COFFEE} className={row}>Buy me a coffee</a>
       </nav>
     </div>
   );

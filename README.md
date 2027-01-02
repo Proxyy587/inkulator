@@ -44,6 +44,10 @@ It read and answered 89.4% of 7,360 handwritten test questions correctly. The sy
 
 `reader` needs no install: run `npm test` there. In `board`, `excalidraw`, `tldraw` and `inkulator`, run `npm install` first (`board` has no tests of its own). In `inkulator`, also run `npm run build` before `npm test`.
 
+## Support
+
+Inkulator is free. If it helps you, you can [buy me a coffee](https://buymeacoffee.com/proxyy).
+
 ## Licences
 
 The code is MIT. The handwriting model was trained partly on the HWRT database (ODbL 1.0), see [NOTICE.md](NOTICE.md). tldraw is not included. It has its own licence and needs a key on a public site.

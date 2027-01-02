@@ -1,6 +1,6 @@
 # Privacy
 
-Inkulator collects nothing. This page covers the browser extension, the package and the demo pages. Last changed on 1 January 2027.
+Inkulator collects nothing unless you choose to send feedback on the website. This page covers the browser extension, the package and the website. Last changed on 2 January 2027.
 
 ## Your writing
 
@@ -23,6 +23,10 @@ Answers you accept become normal drawings on your board. If you share that board
 ## What the extension can reach
 
 It runs by itself only on excalidraw.com and tldraw.com, because it has to read your strokes and draw the answers there. On any other page it does nothing until you press "Write on this page" in its menu.
+
+## Feedback
+
+The website has a feedback form. If you use it, we get your message, the page you were on, and a way to reply if you give one. It goes to our private Discord channel, so Discord stores it under its own privacy policy. The extension and the package have no such form.
 
 ## What we don't have
 

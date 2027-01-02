@@ -2,6 +2,7 @@ import '@fontsource-variable/geist/wght.css';
 import '@fontsource-variable/jetbrains-mono/wght.css';
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
+import { Feedback } from '@/components/feedback';
 import { Foot, Top } from '@/components/frame';
 
 const site = process.env.NEXT_PUBLIC_SITE_URL ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:3000');
@@ -26,6 +27,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <Top />
         {children}
         <Foot />
+        <Feedback />
       </body>
     </html>
   );

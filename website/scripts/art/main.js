@@ -46,7 +46,7 @@ window.make=async(name,w,h,dark,samples)=>{
  if(name.startsWith('hero')){const m=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});m.setPixelRatio(1);m.setSize(w,h);const ob=new T.MeshBasicMaterial({color:'#fff'});floor.visible=false;s.overrideMaterial=ob;const bg=s.background;s.background=new T.Color('#000');m.render(s,cam);const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(m.domElement,0,0);const a=x.getImageData(0,0,w,h).data.slice();x.drawImage(r.domElement,0,0);const d=x.getImageData(0,0,w,h);for(let i=0;i<d.data.length;i+=4)d.data[i+3]=a[i];x.putImageData(d,0,0);window.cut=c.toDataURL('image/png');m.dispose()}return [name,p.samples|0,Math.round(performance.now()-t0)];
 };
 const SCENES={
- hero(put,B){put(O.nib(B),805,215,2.4,-.5,.1,0,4);put(glyph('x',B),-872,300,2.05,.14);put(glyph('=','blue'),-876,75,1.9,-.1);put(glyph('5','white'),-868,-175,2.45,.1);put(glyph('p','blue'),872,-285,2,-.1)},
+ hero(put,B){put(O.nib(B),805,215,2.4,-.5,.1,0,4);put(glyph('x',B),-876,290,1.9,.14);put(glyph('=','blue'),-866,75,1.75,-.1);put(glyph('5','white'),-848,-160,2.05,.1);put(glyph('p','blue'),850,-285,1.75,-.1)},
  heros(put,B){put(O.nib(B),345,352,1.7,-.5,.1,0,4);put(glyph('x',B),-390,378,1.8,.14);put(glyph('=','blue'),-248,378,1.55,-.1);put(glyph('5','white'),-106,376,2.05,.1)},
  herom(put,B){put(O.nib(B),183,388,1.28,-.5,.1,0,4);put(glyph('x',B),-226,405,1.32,.14);put(glyph('=','blue'),-129,405,1.1,-.1);put(glyph('5','white'),-30,403,1.45,.1)},
  end(put,B){const g=new T.Group();put(O.nib(B),330,70,2.7,-.62,.25,0,30);put(wrap([rope([[0,40],[60,20],[120,46],[190,26],[262,38]],6,mat(C.blue),6)],0,0),-335,15,2)}

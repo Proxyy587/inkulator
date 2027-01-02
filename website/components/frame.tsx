@@ -1,10 +1,12 @@
+import { Coffee } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Bar } from '@/components/bar';
-import { Chrome, Github } from '@/components/marks';
+import { FeedbackButton } from '@/components/feedback';
+import { Chrome } from '@/components/marks';
 import { Burger, Nav } from '@/components/nav';
 import { Theme } from '@/components/theme';
-import { GITHUB, STORE } from '@/lib/links';
+import { COFFEE, GITHUB, STORE } from '@/lib/links';
 
 export const Logo = ({ className = 'size-6' }: { className?: string }) => (
   <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
@@ -18,14 +20,16 @@ export const Logo = ({ className = 'size-6' }: { className?: string }) => (
   </svg>
 );
 
-export const wide = 'mx-auto w-full max-w-[1120px] px-5 sm:px-8';
+/** The one column. Everything on every page lines up with it. */
+export const wide = 'mx-auto w-full max-w-[1184px] px-4 sm:px-8';
 export const Top = () => (
-  <div className="sticky top-3 z-40 mx-auto mt-3 w-full max-w-[1120px] px-3 sm:px-8">
+  <div className={wide + ' pointer-events-none sticky top-3 z-40 mt-3 h-12'}>
     <Bar>
-      <Link href="/" className="flex h-11 items-center gap-2 text-sm font-medium"><Logo className="size-6" />Inkulator</Link>
+      <Link href="/" aria-label="Inkulator" className="flex h-11 items-center text-sm font-medium"><Logo className="size-6 shrink-0" /><span className="name">Inkulator</span></Link>
       <Nav />
       <div className="flex items-center gap-0.5">
-        <Button asChild variant="ghost" size="icon" className="hidden text-muted-foreground min-[920px]:inline-flex"><a href={GITHUB} aria-label="GitHub"><Github /></a></Button>
+        <FeedbackButton variant="ghost" size="sm" className="hidden font-normal text-muted-foreground min-[600px]:max-[919px]:inline-flex">Feedback</FeedbackButton>
+        <Button asChild variant="ghost" size="icon" className="text-muted-foreground max-[420px]:hidden"><a href={COFFEE} aria-label="Buy me a coffee" title="Buy me a coffee"><Coffee /></a></Button>
         <Theme />
         <Burger />
         <Button asChild variant="brand" size="sm" className="ml-1"><a href={STORE} aria-label="Add to Chrome"><Chrome className="size-4" /><span className="max-[359px]:hidden"><span className="max-[420px]:hidden">Add to </span>Chrome</span></a></Button>
@@ -38,7 +42,7 @@ export const Foot = () => (
   <footer className={wide + ' mt-28 pb-10 text-[13px] text-muted-foreground'}>
     <div className="flex flex-wrap justify-between gap-x-12 gap-y-4 border-t pt-6">
       <p className="max-w-[68ch]">Free and open source under the MIT licence. Trained partly on the <a className="underline underline-offset-3" href="https://zenodo.org/records/50022">HWRT database</a> (ODbL 1.0), which also gave the example ink. Not affiliated with Excalidraw, tldraw or Apple.</p>
-      <div className="flex gap-5"><Link className="hover:text-foreground" href="/privacy">Privacy</Link><a className="hover:text-foreground" href={GITHUB}>GitHub</a></div>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2"><a className="inline-flex items-center gap-1.5 hover:text-foreground" href={COFFEE}><Coffee className="size-3.5" aria-hidden />Buy me a coffee</a><FeedbackButton variant="link" className="h-auto p-0 text-[13px] font-normal text-muted-foreground hover:text-foreground hover:no-underline">Feedback</FeedbackButton><Link className="hover:text-foreground" href="/privacy">Privacy</Link><a className="hover:text-foreground" href={GITHUB}>GitHub</a></div>
     </div>
   </footer>
 );
