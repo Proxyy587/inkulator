@@ -67,8 +67,7 @@
     "prepublishOnly": "npm run build && npm test",
     "site": "LOCAL=1 node site/build.js && python3 -m http.server 4190 --bind 127.0.0.1 --directory site/out",
     "site:public": "node site/build.js",
-    "extension": "node extension/build.js",
-    "paper": "node paper/build.js"
+    "extension": "node extension/build.js"
   },
   "devDependencies": {
     "@excalidraw/excalidraw": "0.18.1",

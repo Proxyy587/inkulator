@@ -1,4 +1,4 @@
-import { symbols } from '../../paper/numbers.js';
+import { symbols } from '../numbers.js';
 /** The long explanation. Its pictures are drawn by the engine while the site is built. */
 export const how = F => { const c = F.count('root'); return `<section id="idea"><h2>The idea in one minute</h2><p>Imagine a friend who only sees the path your pen took. They can’t see “7”. They see “right, then down and left”. After watching hundreds of people write, they know that path usually means 7.</p><p>Inkulator is four such friends in a row. The first names the symbols. The second works out how they belong together. The third does the maths. The fourth writes the answer, copying your style.</p><p>No chatbot is involved. Only the first friend uses machine learning. The other three follow rules that people can read and check.</p></section>
 <section id="points"><h2>1. The pen gives points</h2><p>As the pen moves, the screen reports its position many times a second. One pen-down to pen-up path is called a stroke.</p><figure>${F.dots('root')}<figcaption>${c.points} points in ${c.strokes} strokes. A computer sees only this list of positions.</figcaption></figure></section>

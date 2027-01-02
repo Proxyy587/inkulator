@@ -2,7 +2,7 @@
 
 Write maths by hand on a whiteboard. It reads it, solves it, draws graphs, and writes the answer back in your own handwriting. Everything runs on your device: no server, no account, no tracking.
 
-![Three handwritten lines on Excalidraw with their answers and a graph](inkulator/extension/store/screenshot-5.png)
+![Three handwritten lines on Excalidraw with their answers and a graph](docs/preview.png)
 
 **[Add it to Chrome, Edge or Brave](https://chromewebstore.google.com/detail/inkulator-handwritten-mat/ncabghbpmneiebafgmoondckfhbdhhkd)**, then open excalidraw.com or tldraw.com, pick the pen and write `3x + 5 = 20`. Press Tab to keep the answer, or tap it with your pen or finger.
 
@@ -35,7 +35,7 @@ It read and answered 89.4% of 7,360 handwritten test questions correctly. The sy
 | `reader` | Reads the ink, works out the structure, solves, draws graphs, writes answers. No dependencies. |
 | `board` | The part every whiteboard shares: when to read, where answers go, the graph controls and the Maths button. |
 | `excalidraw`, `tldraw` | Connect it to those two boards. |
-| `inkulator` | The package people install, plus the test boards, browser extension, Python widget and paper. |
+| `inkulator` | The package people install, plus the test boards, browser extension and Python widget. |
 | `website` | The website, in Next.js. [How to run and deploy it](website/README.md). |
 
 [inkulator/README.md](inkulator/README.md) shows how to use it in your own app, what it can solve and how often it reads correctly.

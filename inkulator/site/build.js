@@ -25,5 +25,5 @@ addEventListener('install', e => e.waitUntil(caches.open(NAME).then(c => c.addAl
 addEventListener('activate', e => e.waitUntil(caches.keys().then(all => Promise.all(all.filter(k => k.startsWith('board-') && k !== NAME).map(k => caches.delete(k)))).then(() => clients.claim())));
 addEventListener('fetch', e => { const url = e.request.url.split(/[?#]/)[0]; if (e.request.method === 'GET' && KEEP.has(url)) e.respondWith(fetch(e.request).catch(() => caches.match(url))); });
 `);
-if (existsSync(up + 'paper/inkulator-paper.pdf')) cpSync(up + 'paper/inkulator-paper.pdf', out + 'inkulator-paper.pdf'); if (existsSync(up + 'extension/inkulator-extension.zip')) cpSync(up + 'extension/inkulator-extension.zip', out + 'inkulator-extension.zip');
+if (existsSync(up + 'extension/inkulator-extension.zip')) cpSync(up + 'extension/inkulator-extension.zip', out + 'inkulator-extension.zip');
 const kb = f => (statSync(out + f).size / 1024).toFixed(0) + ' KB'; console.log(local ? 'local build, with tldraw' : 'public build, no tldraw', readdirSync(out).filter(f => /\.(js|css)$/.test(f)).map(f => f + ' ' + kb(f)).join(', '));
