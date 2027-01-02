@@ -2,3 +2,7 @@
 :root { color-scheme: light; --bg: #fff; --card: #fff; --text: #18181b; --line: #e4e4e7; --fill: #f4f4f5; --blue: #2f5fe0; --island-bg-color: var(--card); --text-primary-color: var(--text); --default-border-color: var(--line); --color-primary: var(--blue); --mi-answer: var(--blue); --button-hover-bg: var(--fill); --shadow-island: 0 0 0 1px var(--line); --ink-bar: var(--card); --ink-bar-text: var(--text); }
 :root[data-theme=dark] { color-scheme: dark; --bg: #111; --card: #161616; --text: #ededed; --line: #282828; --fill: #222; --blue: #7aa7ff; }
 * { box-sizing: border-box; } body { background: var(--bg); color: var(--text); font: 400 16px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif; } button { font: inherit; color: inherit; }
+
+/* Same shape as the site: what you press is a full pill. */
+:root .ink-bar, :root .ink-bar button { border-radius: 999px; }
+:root .mt, :root .mi { --mi-round: 16px; }

@@ -2,45 +2,75 @@
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
 :root {
-  color-scheme: light; --radius: .75rem;
-  --background: #fcfdff; --foreground: #10142a; --card: #eff2f9; --card-foreground: #10142a; --primary: #10142a; --primary-foreground: #fcfdff;
-  --secondary: #e9edf7; --secondary-foreground: #10142a; --muted: #e3e8f4; --muted-foreground: #505772; --accent: #dfe5f3; --accent-foreground: #10142a; --destructive: #c8322b; --border: #dde3f0; --input: #d3daea; --ring: #5b647f; --answer: #2f5fe0;
-  --night: #10142a; --night-ink: #f2f5ff; --night-soft: #aab4d6; --night-answer: #86aaff;
+  color-scheme: light; --radius: .5rem;
+  --background: #ffffff; --foreground: #1c1c1c; --card: #fafafa; --card-foreground: #1c1c1c; --primary: #1c1c1c; --primary-foreground: #ffffff;
+  --secondary: #f5f5f5; --secondary-foreground: #1c1c1c; --muted: #f0f0f0; --muted-foreground: #6b6b6b; --accent: #ededed; --accent-foreground: #1c1c1c; --destructive: #c8322b; --border: #ebebeb; --input: #dedede; --ring: #2763ec; --answer: #2763ec;
 }
 :root[data-theme=dark] {
   color-scheme: dark;
-  --background: #0c0f1a; --foreground: #eef1fb; --card: #151a2a; --card-foreground: #eef1fb; --primary: #eef1fb; --primary-foreground: #0c0f1a;
-  --secondary: #1d2337; --secondary-foreground: #eef1fb; --muted: #20273d; --muted-foreground: #a3acc8; --accent: #283049; --accent-foreground: #eef1fb; --destructive: #ff7a72; --border: #242b41; --input: #303953; --ring: #8b95b5; --answer: #86aaff;
-  --night: #1a2452; --nib: #2b3557;
+  --background: #0f0f0f; --foreground: #ededed; --card: #161616; --card-foreground: #ededed; --primary: #ededed; --primary-foreground: #0f0f0f;
+  --secondary: #1d1d1d; --secondary-foreground: #ededed; --muted: #222222; --muted-foreground: #a0a0a0; --accent: #282828; --accent-foreground: #ededed; --destructive: #ff7a72; --border: #262626; --input: #353535; --ring: #6f9dff; --answer: #6f9dff;
 }
 @theme inline {
-  --font-sans: 'Instrument Sans Variable', system-ui, sans-serif; --font-mono: 'JetBrains Mono Variable', ui-monospace, Menlo, monospace;
+  --font-sans: 'Geist Variable', system-ui, sans-serif; --font-mono: 'JetBrains Mono Variable', ui-monospace, Menlo, monospace;
   --radius-sm: calc(var(--radius) - 4px); --radius-md: calc(var(--radius) - 2px); --radius-lg: var(--radius); --radius-xl: calc(var(--radius) + 4px);
   --color-background: var(--background); --color-foreground: var(--foreground); --color-card: var(--card); --color-card-foreground: var(--card-foreground);
   --color-primary: var(--primary); --color-primary-foreground: var(--primary-foreground); --color-secondary: var(--secondary); --color-secondary-foreground: var(--secondary-foreground); --color-muted: var(--muted); --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent); --color-accent-foreground: var(--accent-foreground); --color-destructive: var(--destructive); --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring); --color-answer: var(--answer); --color-night: var(--night); --color-night-ink: var(--night-ink); --color-night-soft: var(--night-soft);
+  --color-accent: var(--accent); --color-accent-foreground: var(--accent-foreground); --color-destructive: var(--destructive); --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring); --color-answer: var(--answer);
 }
 @layer base {
   * { @apply border-border; }
   html { -webkit-text-size-adjust: 100%; scroll-padding-top: 5rem; }
-  body { @apply bg-background text-foreground font-sans text-[17px] leading-[1.55] antialiased; }
-  h1, h2, h3 { text-wrap: balance; letter-spacing: -.03em; } p, li { text-wrap: pretty; } button, [role=tab] { cursor: pointer; }
+  body { @apply bg-background text-foreground font-sans text-[15px] leading-[1.6] antialiased; }
+  h1, h2, h3 { text-wrap: balance; letter-spacing: -.022em; } p, li { text-wrap: pretty; } button, [role=tab] { cursor: pointer; }
   :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 }
 /* The live board takes its colours from here. */
 :root { --island-bg-color: var(--card); --text-primary-color: var(--foreground); --default-border-color: var(--border); --color-primary: var(--answer); --mi-answer: var(--answer); --button-hover-bg: var(--accent); --shadow-island: 0 0 0 1px var(--border); --ink-bar: var(--card); --ink-bar-text: var(--foreground); }
 
+@utility raised { background: #fff;  box-shadow: inset 0 1px 0 #fff, inset 0 -3px 4px -1px #1020400f, 0 0 0 1px #10204021, 0 1px 2px #10204024, 0 5px 12px -8px #10204040; [data-theme=dark] & { background: #2a2a2c;  box-shadow: inset 0 1px 0 #ffffff2e, inset 0 -3px 5px -1px #00000073, 0 0 0 1px #0009, 0 1px 2px #0009, 0 6px 14px -8px #000; } }
+
+/* Buttons: one light from above. A bright top edge, a darker bottom lip, a short real shadow. */
+.btn { position: relative; }
+.btn-brand { color: #fff; background: #2763ec; box-shadow: inset 0 1px 0 #ffffff73, inset 0 10px 14px -8px #ffffff59, inset 0 -2px 3px -1px #0a2a8066, 0 0 0 1px #1b4cc4, 0 1px 2px #0b1e5266, 0 4px 10px -5px #0b1e5280; }
+.btn-brand:hover { background: #3a73f5; }
+.btn-dark { color: #fff; background: #242426; box-shadow: inset 0 1px 0 #ffffff47, inset 0 10px 12px -8px #ffffff2e, inset 0 -3px 5px -1px #000000a6, 0 0 0 1px #0c0c0d, 0 1px 2px #00000059, 0 6px 14px -8px #00000080; }
+.btn-dark:hover { background: #323235; }
+.btn-light { background: #fff; color: #1c1c1c; box-shadow: inset 0 1px 0 #fff, inset 0 -3px 4px -1px #1020400f, 0 0 0 1px #10204021, 0 1px 2px #10204024, 0 5px 12px -8px #10204040; }
+.btn-light:hover { background: #f8f8f9; }
+.btn:active { translate: 0 1px; }
+.btn-brand:active { box-shadow: inset 0 2px 6px #0a2a80b3, 0 0 0 1px #1b4cc4; } .btn-dark:active { box-shadow: inset 0 2px 6px #000c, 0 0 0 1px #0c0c0d; } .btn-light:active { box-shadow: inset 0 2px 5px #10204026, 0 0 0 1px #10204026; }
+.glass { isolation: isolate; box-shadow: inset 0 1px 0 #ffffffe6, 0 0 0 1px #10204017, 0 10px 30px -14px #1020404d; }
+.glass::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: #ffffff9e; backdrop-filter: blur(22px) saturate(1.8); }
+[data-theme=dark] .btn-light { background: #2a2a2c; color: #ededed; box-shadow: inset 0 1px 0 #ffffff2e, inset 0 -3px 5px -1px #00000073, 0 0 0 1px #0009, 0 1px 2px #0009, 0 6px 14px -8px #000; }
+[data-theme=dark] .btn-light:hover { background: #343437; }
+[data-theme=dark] .btn-dark { background: #ededed; color: #141414; box-shadow: inset 0 1px 0 #fff, inset 0 -3px 5px -1px #00000038, 0 0 0 1px #0006, 0 2px 4px #0006; }
+[data-theme=dark] .glass { box-shadow: inset 0 1px 0 #ffffff26, 0 0 0 1px #ffffff17, 0 12px 30px -12px #000; } [data-theme=dark] .glass::before { background: #1c1c1e99; }
+
+/* The menu shrinks on scroll. One spring moves every part, so nothing arrives early or late. */
+:root { --spring: linear(0, 0.027, 0.094, 0.185, 0.285, 0.388, 0.486, 0.577, 0.658, 0.728, 0.789, 0.839, 0.88, 0.913, 0.94, 0.96, 0.975, 0.987, 0.995, 1, 1.004, 1.006, 1.007, 1.008, 1.008, 1.007, 1.006, 1.006, 1.005, 1.004, 1.003, 1.003, 1.002, 1.002, 1.001, 1.001, 1); }
+.bar { width: min(100%, 66rem); height: 3rem; padding: 0 .5rem 0 .875rem; transition: width .65s var(--spring), height .65s var(--spring), padding .65s var(--spring), translate .65s var(--spring); will-change: width; }
+.bar > a svg { transition: scale .65s var(--spring); }
+.bar[data-small] { width: min(100%, 23rem); height: 2.625rem; padding: 0 .3125rem 0 .75rem; translate: 0 -.1875rem; }
+.bar[data-small] > a svg { scale: .9; }
+.bar::after { content: ''; position: absolute; inset: 0; z-index: -2; border-radius: inherit; box-shadow: 0 14px 34px -14px #10204066; opacity: 0; transition: opacity .4s ease; } .bar[data-small]::after { opacity: 1; }
+@media (min-width: 920px) { .bar[data-small] { width: min(100%, 45.5rem); } }
+@media (max-width: 420px) { .bar[data-small] { width: min(100%, 19.5rem); } }
+@media (prefers-reduced-motion: reduce) { .bar, .bar::after, .bar > a svg { transition: none; } }
+
+/* One shape rule: what you press is a full pill, what holds things has one soft corner. The board's own tools follow it. */
+:root .ink-bar, :root .ink-bar button { border-radius: 999px; } :root .ink-bar { padding: 3px; } @media (pointer: fine) { :root .ink-bar button { flex-basis: 32px; width: 32px; height: 32px; } :root .ink-bar svg { width: 17px; height: 17px; } } :root .mt { --mi-round: 16px; }
+
 /* Pictures drawn by the engine */
 .drawn svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .drawn :is(.ink, .answer, .faint) { fill: none; stroke: var(--foreground); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; } .drawn .answer { stroke: var(--answer); } .drawn .faint { opacity: .2; } .drawn .dot { fill: var(--foreground); stroke: none; } .drawn .answer.dot, .drawn .point { fill: var(--answer); }
 .drawn .found rect { fill: none; stroke: var(--answer); stroke-width: 1.2; } .drawn .tag { font: 600 15px var(--font-sans); fill: var(--answer); text-anchor: middle; } .drawn .link { fill: none; stroke: var(--muted-foreground); stroke-width: 1.4; }
-.drawn .node rect { fill: var(--background); stroke: var(--foreground); stroke-width: 1.4; } .drawn .node.leaf rect { stroke: var(--border); } .drawn .node text { font: 500 15px 'Instrument Sans Variable', sans-serif; text-anchor: middle; fill: var(--foreground); }
+.drawn .node rect { fill: var(--background); stroke: var(--foreground); stroke-width: 1.4; } .drawn .node.leaf rect { stroke: var(--border); } .drawn .node text { font: 500 15px 'Geist Variable', sans-serif; text-anchor: middle; fill: var(--foreground); }
 .drawn .grid { display: none; } .drawn :is(.axis, .tick) { fill: none; stroke: var(--muted-foreground); stroke-width: 1.4; stroke-linecap: round; } .drawn .curve { fill: none; stroke: var(--answer); stroke-width: 3; stroke-linecap: round; } .drawn .curve.c1 { stroke: var(--foreground); } .drawn .key { fill: var(--background); stroke: var(--foreground); stroke-width: 1.8; }
 
-/* Ink on the dark sheet */
-.night .drawn :is(.ink, .answer) { stroke-width: 4.2; } .night .drawn .ink { stroke: var(--night-ink); } .night .drawn .answer { stroke: var(--night-answer); }
+.bold .drawn :is(.ink, .answer) { stroke-width: 4; } .still .drawn :is(.ink, .answer) { stroke-width: 11; }
 
 /* Long reading pages */
-.prose { max-width: 42rem; } .prose section { margin-top: 3.75rem; } .prose h2 { font-size: 1.6rem; line-height: 1.2; font-weight: 650; margin-bottom: .75rem; } .prose h3 { font-size: 1.1rem; font-weight: 650; margin: 2rem 0 .4rem; letter-spacing: -.01em; } .prose p { margin-bottom: 1rem; }
+.prose { max-width: 42rem; } .prose section { margin-top: 3.75rem; } .prose h2 { font-size: 1.25rem; line-height: 1.3; font-weight: 550; margin-bottom: .75rem; } .prose h3 { font-size: 1rem; font-weight: 550; margin: 2rem 0 .4rem; letter-spacing: -.01em; } .prose p { margin-bottom: 1rem; }
 .prose p a { text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; } .prose code:not(pre code) { font-family: var(--font-mono); font-size: .84em; } .prose figure { margin: 2rem 0; } .prose figure svg { max-height: 300px; } .prose figcaption { margin-top: 1rem; color: var(--muted-foreground); font-size: .94rem; }
 .prose :is(td, th) { white-space: normal; vertical-align: top; } .prose .bars :is(td, th) { vertical-align: middle; }

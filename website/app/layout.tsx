@@ -1,4 +1,4 @@
-import '@fontsource-variable/instrument-sans/wght.css';
+import '@fontsource-variable/geist/wght.css';
 import '@fontsource-variable/jetbrains-mono/wght.css';
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
@@ -10,10 +10,10 @@ export const metadata: Metadata = {
   metadataBase: new URL(site),
   title: { default: 'Inkulator: write maths by hand, get the answer', template: '%s · Inkulator' },
   description: 'Handwritten maths inside Excalidraw and tldraw. It reads your writing, solves it, draws graphs and answers in your own hand, all on your own device.',
-  openGraph: { type: 'website', siteName: 'Inkulator', images: [{ url: '/share.png', width: 1200, height: 630, alt: 'You write the question. It writes the answer.' }] },
+  openGraph: { type: 'website', siteName: 'Inkulator', images: [{ url: '/share.png', width: 1200, height: 630, alt: 'Inkulator: handwritten maths that solves itself' }] },
   twitter: { card: 'summary_large_image' },
 };
-export const viewport: Viewport = { themeColor: [{ media: '(prefers-color-scheme: light)', color: '#fcfdff' }, { media: '(prefers-color-scheme: dark)', color: '#0c0f1a' }] };
+export const viewport: Viewport = { themeColor: [{ media: '(prefers-color-scheme: light)', color: '#ffffff' }, { media: '(prefers-color-scheme: dark)', color: '#0f0f0f' }] };
 
 const early = `try{document.documentElement.dataset.theme=localStorage.getItem('inkulator-theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light')}catch{}`;
 

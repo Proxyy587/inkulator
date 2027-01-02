@@ -14,5 +14,5 @@ export function onTheme(f: (dark: boolean) => void) {
   return () => eye.disconnect();
 }
 export const colors = (dark: boolean) => dark
-  ? { ink: '#eef1fb', answer: '#86aaff', graphColors: { '#fff': '#151a2a', '#ffffff': '#151a2a', '#ced4da': '#39425e', '#e9ecef': '#242b41', '#495057': '#a3acc8', '#1971c2': '#86aaff', '#1f2a44': '#ededed', '#2f9e44': '#69db7c', '#9c36b5': '#da8ff0', '#c2255c': '#faa2c1', '#e8590c': '#ffa94d' } }
-  : { ink: '#10142a', answer: '#2f5fe0', graphColors: { '#fff': '#eff2f9', '#ffffff': '#eff2f9', '#1971c2': '#2f5fe0', '#e9ecef': '#dde3f0' } };
+  ? { ink: '#ededed', answer: '#6f9dff', graphColors: { '#fff': '#161616', '#ffffff': '#161616', '#ced4da': '#444444', '#e9ecef': '#262626', '#495057': '#a0a0a0', '#1971c2': '#6f9dff', '#1f2a44': '#ededed', '#2f9e44': '#69db7c', '#9c36b5': '#da8ff0', '#c2255c': '#faa2c1', '#e8590c': '#ffa94d' } }
+  : { ink: '#1c1c1c', answer: '#2763ec', graphColors: { '#fff': '#fafafa', '#ffffff': '#fafafa', '#1971c2': '#2763ec', '#e9ecef': '#ebebeb' } };

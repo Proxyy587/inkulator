@@ -7,7 +7,7 @@ export const Bars = ({ rows, label }: { rows: { name: string; percent: number }[
       {rows.map(r => (
         <tr key={r.name} title={`${r.name}: ${r.percent.toFixed(1)} of 100 right`} className="group">
           <th scope="row" className="w-[38%] pr-4 text-left font-normal sm:w-[30%]">{r.name}</th>
-          <td aria-hidden="true"><span className="block h-3 rounded-r-[4px] bg-muted"><span className="block h-3 rounded-r-[4px] bg-answer transition-opacity group-hover:opacity-80" style={{ width: `${r.percent}%` }} /></span></td>
+          <td aria-hidden="true"><span className="block h-3 rounded-full bg-muted"><span className="block h-3 rounded-full bg-answer transition-opacity group-hover:opacity-80" style={{ width: `${r.percent}%` }} /></span></td>
           <td className="w-16 pl-3 text-right">{r.percent.toFixed(1)}%</td>
         </tr>
       ))}

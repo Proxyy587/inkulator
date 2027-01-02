@@ -22,7 +22,7 @@ export function SymbolPad() {
   }, []);
   return (
     <div className="my-5 grid items-center gap-7 sm:grid-cols-[240px_1fr]">
-      <div><div ref={host} className="h-60 overflow-hidden rounded-xl border bg-card" /><Button variant="secondary" size="sm" className="mt-3" disabled={!list.length} onClick={() => board.current?.clear()}>Clear</Button></div>
+      <div><div ref={host} className="h-60 overflow-hidden rounded-3xl border bg-card" /><Button variant="secondary" size="sm" className="mt-3" disabled={!list.length} onClick={() => board.current?.clear()}>Clear</Button></div>
       <div aria-live="polite" className="grid gap-2.5">
         {!list.length && <span className="text-muted-foreground">Draw one symbol in the box: a digit, a letter, +, ∫, √ or π.</span>}
         {list.map(g => <div key={g.label} className="grid grid-cols-[36px_1fr_52px] items-center gap-3"><b className="text-center text-2xl font-medium">{g.label}</b><span className="h-1.5 overflow-hidden rounded-full bg-muted"><i className="block h-full origin-left bg-answer" style={{ transform: `scaleX(${g.confidence})` }} /></span><span className="text-sm text-muted-foreground">{say(g.confidence)}</span></div>)}

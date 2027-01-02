@@ -1,20 +1,21 @@
 'use client';
 import * as React from 'react';
-import { Button } from '@/components/ui/button';
+import { ChartSpline, Grid2x2, Radical, Sigma } from 'lucide-react';
 import type { Board } from '@/lib/ink';
 import { colors, isDark, onTheme } from '@/lib/theme';
 
 type Samples = Record<string, { strokes: [number, number][][]; h: number }>;
-const TRY = [['quadratic', 'An equation'], ['area', 'An integral'], ['parabola', 'A graph'], ['inverse', 'A matrix']];
+const TRY = [['quadratic', 'Equation', Radical], ['area', 'Integral', Sigma], ['parabola', 'Graph', ChartSpline], ['inverse', 'Matrix', Grid2x2]] as const;
 
 /** A real board. It writes one example, then it is yours. */
 export function LiveBoard() {
   const host = React.useRef<HTMLDivElement>(null), board = React.useRef<Board | null>(null), samples = React.useRef<Samples | null>(null);
-  const [ready, setReady] = React.useState(false);
+  const [ready, setReady] = React.useState(false), [now, setNow] = React.useState('quadratic');
 
   const show = React.useCallback((key: string) => {
     const b = board.current, all = samples.current, el = host.current;
     if (!b || !all || !el) return;
+    setNow(key);
     b.stopWriting();
     b.load([]);
     b.setCamera({ x: 0, y: 0, z: 1 });
@@ -41,12 +42,12 @@ export function LiveBoard() {
   }, [show]);
 
   return (
-    <div>
-      <div ref={host} className="relative h-[clamp(320px,44svh,520px)] overflow-hidden rounded-[28px] bg-card" />
-      <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-        <span className="w-full text-center text-[15px] text-muted-foreground sm:mr-2 sm:w-auto">Write on it, or see one solved:</span>
-        {TRY.map(([k, t]) => <Button key={k} variant="secondary" size="sm" disabled={!ready} onClick={() => show(k)}>{t}</Button>)}
+    <div className="flex h-full flex-col overflow-hidden rounded-3xl bg-background shadow-[0_1px_2px_#10203a1f,0_18px_40px_-12px_#10203a4d]">
+      <div className="flex items-center justify-between gap-4 border-b p-1.5 pl-2">
+        <div role="group" aria-label="Examples" className="flex gap-1">{TRY.map(([k, t, Icon]) => <button key={k} type="button" disabled={!ready} aria-pressed={now === k} onClick={() => show(k)} className="flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] text-muted-foreground transition-colors hover:text-foreground aria-pressed:text-foreground sm:h-7 aria-pressed:raised"><Icon className="hidden size-3.5 min-[480px]:block" aria-hidden="true" />{t}</button>)}</div>
+        <p className="hidden pr-4 text-[13px] text-muted-foreground lg:block">A real board. Write on it.</p>
       </div>
+      <div ref={host} className="relative min-h-0 flex-1 overflow-hidden" />
     </div>
   );
 }
