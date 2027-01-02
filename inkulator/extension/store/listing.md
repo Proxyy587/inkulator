@@ -25,7 +25,7 @@ Lines written at an angle work too. You can also write a question mark, as in 5 
 
 Answers and graphs you keep become normal shapes on your board, so you can move them, export them and share them. Point at a graph to follow the curve, look around or zoom. Letters like a in y = ax² get a slider. If a symbol was read wrongly, select it and choose the right one. Inkulator remembers.
 
-Prefer to be asked first? Open the √x menu on the board and choose Buttons. You then get a small Solve or Graph button instead of the answer.
+Prefer to be asked first? Open the √x menu on the board and choose Button. You then get a small Solve or Graph button instead of the answer.
 
 Everything happens on your computer. There is no account, no server and no tracking.
 

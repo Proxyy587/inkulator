@@ -185,6 +185,8 @@ export function createWriter({ samples = {}, judge = null } = {}) {
         if (a.answers.length > 1 && a.answers.length < 5) tries.push(...[.8, .62].map(k => () => pile(k)));
         tries.push(() => at(start, y, .55));
         for (const k of [1, .8, .62]) for (const x of [line.box.x + .4 * size, line.box.x, left + 12]) for (const d of [.35, .8, 1.4]) tries.push(() => at(x, low(line.box) + d * size - b.y * k, k));
+        // Or further right, past whatever stands in the way.
+        for (const k of [1, .85, .7]) tries.push(() => { let t = at(start, y, k); for (let n = 0; n < 12; n++) { const hit = [...ink, ...taken].filter(o => overlap(t.box, o, 5)); if (!hit.length) break; t = at(Math.max(...hit.map(right)) + .5 * size - b.x * k, y, k); } return t; });
         // First somewhere the person can see it now, then anywhere that is free.
         const seen = b => b.x >= view.x && b.y >= view.y && right(b) <= right(view) && low(b) <= low(view), spots = tries.map(f => f()).filter(t => clear(t.box)); r = (view && spots.find(t => seen(t.box))) || spots[0] || r;
       }

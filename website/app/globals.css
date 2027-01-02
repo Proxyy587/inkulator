@@ -2,27 +2,29 @@
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
 :root {
-  color-scheme: light; --radius: .625rem;
-  --background: #fff; --foreground: #141416; --card: #fff; --card-foreground: #141416; --primary: #141416; --primary-foreground: #fff;
-  --secondary: #f2f2f4; --secondary-foreground: #141416; --muted: #f5f5f6; --muted-foreground: #5f5f68; --accent: #f2f2f4; --accent-foreground: #141416; --destructive: #c8322b; --border: #e3e3e7; --input: #e3e3e7; --ring: #2f5fe0; --answer: #2f5fe0;
+  color-scheme: light; --radius: .75rem;
+  --background: #fcfdff; --foreground: #10142a; --card: #eff2f9; --card-foreground: #10142a; --primary: #10142a; --primary-foreground: #fcfdff;
+  --secondary: #e9edf7; --secondary-foreground: #10142a; --muted: #e3e8f4; --muted-foreground: #505772; --accent: #dfe5f3; --accent-foreground: #10142a; --destructive: #c8322b; --border: #dde3f0; --input: #d3daea; --ring: #5b647f; --answer: #2f5fe0;
+  --night: #10142a; --night-ink: #f2f5ff; --night-soft: #aab4d6; --night-answer: #86aaff;
 }
 :root[data-theme=dark] {
   color-scheme: dark;
-  --background: #111113; --foreground: #ededee; --card: #161618; --card-foreground: #ededee; --primary: #ededee; --primary-foreground: #111113;
-  --secondary: #1f1f22; --secondary-foreground: #ededee; --muted: #1a1a1d; --muted-foreground: #a2a2aa; --accent: #222226; --accent-foreground: #ededee; --destructive: #ff7a72; --border: #2a2a2e; --input: #333338; --ring: #7aa7ff; --answer: #7aa7ff;
+  --background: #0c0f1a; --foreground: #eef1fb; --card: #151a2a; --card-foreground: #eef1fb; --primary: #eef1fb; --primary-foreground: #0c0f1a;
+  --secondary: #1d2337; --secondary-foreground: #eef1fb; --muted: #20273d; --muted-foreground: #a3acc8; --accent: #283049; --accent-foreground: #eef1fb; --destructive: #ff7a72; --border: #242b41; --input: #303953; --ring: #8b95b5; --answer: #86aaff;
+  --night: #1a2452; --nib: #2b3557;
 }
 @theme inline {
-  --font-sans: 'Schibsted Grotesk Variable', system-ui, sans-serif; --font-mono: 'JetBrains Mono Variable', ui-monospace, Menlo, monospace;
+  --font-sans: 'Instrument Sans Variable', system-ui, sans-serif; --font-mono: 'JetBrains Mono Variable', ui-monospace, Menlo, monospace;
   --radius-sm: calc(var(--radius) - 4px); --radius-md: calc(var(--radius) - 2px); --radius-lg: var(--radius); --radius-xl: calc(var(--radius) + 4px);
   --color-background: var(--background); --color-foreground: var(--foreground); --color-card: var(--card); --color-card-foreground: var(--card-foreground);
   --color-primary: var(--primary); --color-primary-foreground: var(--primary-foreground); --color-secondary: var(--secondary); --color-secondary-foreground: var(--secondary-foreground); --color-muted: var(--muted); --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent); --color-accent-foreground: var(--accent-foreground); --color-destructive: var(--destructive); --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring); --color-answer: var(--answer);
+  --color-accent: var(--accent); --color-accent-foreground: var(--accent-foreground); --color-destructive: var(--destructive); --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring); --color-answer: var(--answer); --color-night: var(--night); --color-night-ink: var(--night-ink); --color-night-soft: var(--night-soft);
 }
 @layer base {
   * { @apply border-border; }
   html { -webkit-text-size-adjust: 100%; scroll-padding-top: 5rem; }
-  body { @apply bg-background text-foreground font-sans text-[17px] leading-[1.6] antialiased; }
-  h1, h2, h3 { text-wrap: balance; letter-spacing: -.02em; } p, li { text-wrap: pretty; } button, [role=tab] { cursor: pointer; }
+  body { @apply bg-background text-foreground font-sans text-[17px] leading-[1.55] antialiased; }
+  h1, h2, h3 { text-wrap: balance; letter-spacing: -.03em; } p, li { text-wrap: pretty; } button, [role=tab] { cursor: pointer; }
   :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 }
 /* The live board takes its colours from here. */
@@ -32,8 +34,11 @@
 .drawn svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .drawn :is(.ink, .answer, .faint) { fill: none; stroke: var(--foreground); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; } .drawn .answer { stroke: var(--answer); } .drawn .faint { opacity: .2; } .drawn .dot { fill: var(--foreground); stroke: none; } .drawn .answer.dot, .drawn .point { fill: var(--answer); }
 .drawn .found rect { fill: none; stroke: var(--answer); stroke-width: 1.2; } .drawn .tag { font: 600 15px var(--font-sans); fill: var(--answer); text-anchor: middle; } .drawn .link { fill: none; stroke: var(--muted-foreground); stroke-width: 1.4; }
-.drawn .node rect { fill: var(--background); stroke: var(--foreground); stroke-width: 1.4; } .drawn .node.leaf rect { stroke: var(--border); } .drawn .node text { font: 500 15px 'Schibsted Grotesk Variable', sans-serif; text-anchor: middle; fill: var(--foreground); }
+.drawn .node rect { fill: var(--background); stroke: var(--foreground); stroke-width: 1.4; } .drawn .node.leaf rect { stroke: var(--border); } .drawn .node text { font: 500 15px 'Instrument Sans Variable', sans-serif; text-anchor: middle; fill: var(--foreground); }
 .drawn .grid { display: none; } .drawn :is(.axis, .tick) { fill: none; stroke: var(--muted-foreground); stroke-width: 1.4; stroke-linecap: round; } .drawn .curve { fill: none; stroke: var(--answer); stroke-width: 3; stroke-linecap: round; } .drawn .curve.c1 { stroke: var(--foreground); } .drawn .key { fill: var(--background); stroke: var(--foreground); stroke-width: 1.8; }
+
+/* Ink on the dark sheet */
+.night .drawn :is(.ink, .answer) { stroke-width: 4.2; } .night .drawn .ink { stroke: var(--night-ink); } .night .drawn .answer { stroke: var(--night-answer); }
 
 /* Long reading pages */
 .prose { max-width: 42rem; } .prose section { margin-top: 3.75rem; } .prose h2 { font-size: 1.6rem; line-height: 1.2; font-weight: 650; margin-bottom: .75rem; } .prose h3 { font-size: 1.1rem; font-weight: 650; margin: 2rem 0 .4rem; letter-spacing: -.01em; } .prose p { margin-bottom: 1rem; }

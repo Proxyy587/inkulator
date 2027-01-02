@@ -1,4 +1,7 @@
 // Small helpers for building the plug-in's own buttons and boxes.
+/** A light spring: quick to start, a hair past the end, then still. */
+const CURVE = 'linear(0,.061,.197,.36,.52,.661,.775,.863,.926,.969,.996,1.011,1.018,1.02,1.019,1.016,1.013,1.01,1.007,1.005,1.003,1.002,1.001,1,1)';
+export const SPRING = globalThis.CSS?.supports?.('transition-timing-function', CURVE) ? CURVE : 'cubic-bezier(.3,1.2,.5,1)';      // older browsers do not know linear()
 /** Adds rules to the page (or shadow root) once. Works on sites that forbid <style> tags. */
 const sheets = new Map();
 export function addStyle(node, css) {
@@ -16,3 +19,6 @@ export function drawing(svg) {
 export function button(label, icon, act) { const b = make('button'); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label); if (icon) b.append(drawing(`<svg viewBox="0 0 24 24" aria-hidden="true">${icon}`)); b.onclick = act; return b; }
 /** The board must not react to clicks and typing in the plug-in's own boxes. */
 export const keepIn = node => { for (const t of ['pointerdown', 'pointerup', 'mousedown', 'touchstart', 'wheel', 'keydown', 'keyup', 'paste', 'copy', 'dblclick', 'contextmenu']) node.addEventListener(t, e => e.stopPropagation(), { passive: t === 'touchstart' || t === 'wheel' }); };
+
+/** Gives ink that floats over the board the board's own colours. Older Excalidraw turns its canvas dark with a filter; newer ones paint it dark, so the ink needs that filter itself. */
+export function dress(node, canvas) { const f = canvas ? getComputedStyle(canvas).filter : 'none', own = !f || f === 'none'; node.style.filter = own ? '' : f; node.classList.toggle('own', own); }

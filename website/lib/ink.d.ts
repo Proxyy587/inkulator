@@ -2,6 +2,7 @@ type Point = [number, number];
 export interface Board {
   ink: { points: Point[] }[];
   camera: { x: number; y: number; z: number };
+  setCamera(camera: { x?: number; y?: number; z?: number }): void;
   load(strokes: { points: Point[] }[]): void;
   write(strokes: Point[][], options?: { speed?: number }): Promise<void>;
   stopWriting(): void;

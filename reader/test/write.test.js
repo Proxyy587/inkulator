@@ -36,3 +36,9 @@ test('answers never cover ink or leave the board, and stay put', () => {
 });
 test('size follows the writing', () => { const h = k => { const p = reader.understand(at(write('3x+5=20', rng(3)).strokes, 20, 20, k)); return createWriter().answers(p, solve(p.lines))[0].box.h; }; const r = h(.9) / h(.45); assert.ok(r > 1.8 && r < 2.2, r); });
 test('odd input', () => { const w = createWriter(); assert.equal(w.draw({ type: 'row', items: [{ type: 'symbol', label: '♞' }] }), null); assert.deepEqual(w.answers({ lines: [], symbols: [] }, []), []); assert.deepEqual(w.draw({ type: 'row', items: [] }), []); });
+
+test('an answer stays in view by stepping past what is in the way', () => {
+  const p = reader.understand(page([['5+3=', 300, 300]])), b = p.lines[0].box, wall = { x: b.x + b.w + 8, y: b.y - 200, w: 60, h: 500 }, view = { x: b.x - 20, y: b.y - 200, w: b.w + 600, h: b.h + 215 };
+  const a = createWriter().answers(p, solve(p.lines), { avoid: [wall], view })[0];
+  assert.ok(a.box.x > wall.x + wall.w && a.box.x + a.box.w < view.x + view.w && a.box.y + a.box.h < view.y + view.h);
+});

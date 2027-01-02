@@ -1,50 +1,68 @@
 import Link from 'next/link';
-import { Apple } from '@/components/apple-note';
-import { Bars } from '@/components/bars';
-import { CodeTabs } from '@/components/code';
-import { Drawn } from '@/components/frame';
+import { Nib } from '@/components/frame';
+import { Hand, Sheet } from '@/components/ink';
 import { LiveBoard } from '@/components/live-board';
 import { Shots } from '@/components/shots';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
 import content from '@/content/pictures.json';
-import { people, subjects, total } from '@/lib/bench';
-import { FAQ, KIT } from '@/lib/content';
+import { total } from '@/lib/bench';
+import { FAQ } from '@/lib/content';
 import { BOARD, STORE } from '@/lib/links';
 
-const P = content.pictures, CELLS: [string, string][] = [['Equations', P.equation], ['Fractions', P.fraction], ['Limits', P.limit], ['Integrals', P.area], ['Matrices', P.matrix], ['Graphs', P.graph]];
-const link = 'text-foreground underline underline-offset-4';
-const Head = ({ title, children }: { title: string; children: React.ReactNode }) => <div className="mb-9 max-w-[54ch]"><h2 className="text-3xl leading-tight font-semibold sm:text-4xl">{title}</h2><p className="mt-3 text-muted-foreground">{children}</p></div>;
+const P = content.pictures;
+const link = 'whitespace-nowrap text-foreground underline decoration-1 underline-offset-4';
+const wrap = 'mx-auto w-full max-w-6xl px-4 sm:px-8', big = 'text-[2.5rem] leading-[1.02] font-semibold sm:text-6xl';
+const AHEAD = ['Solving for x', 'Integrals', 'Complex numbers', 'Works in Excalidraw and tldraw'], BEHIND = ['Units and currency', '3D graphs', 'Adding numbers in a column'];
+const List = ({ title, items }: { title: string; items: string[] }) => <div><h3 className="text-lg font-semibold tracking-tight">{title}</h3><ul className="mt-3 grid gap-1.5 text-muted-foreground">{items.map(i => <li key={i}>{i}</li>)}</ul></div>;
 
 export default function Home() {
   return (
-    <main id="main" className="mx-auto w-full max-w-6xl px-5 sm:px-8">
-      <section className="grid gap-x-16 gap-y-6 pt-10 pb-10 sm:pt-16 lg:grid-cols-[1.45fr_1fr] lg:items-end">
-        <h1 className="text-[2.6rem] leading-[1.02] font-semibold sm:text-[3.4rem]">Write maths by hand. <br className="hidden sm:block" />Get the answer.</h1>
-        <div>
-          <p className="max-w-[44ch] text-lg text-muted-foreground">Inkulator reads your writing inside Excalidraw and tldraw, solves it, and answers in your own handwriting. Nothing leaves your device.</p>
-          <div className="mt-6 flex flex-wrap gap-3"><Button asChild size="lg"><a href={STORE}>Add to Chrome</a></Button><Button asChild size="lg" variant="secondary"><a href={BOARD}>Open the board</a></Button></div>
+    <main id="main">
+      <section className={wrap + ' pt-8 text-center sm:pt-10'}>
+        <h1 className="text-[clamp(2.15rem,7.4vw,5.5rem)] leading-[.98] font-semibold tracking-[-.045em]">You write the question.<br /><span className="text-answer">It writes the answer.</span></h1>
+        <p className="mx-auto mt-5 max-w-[34rem] text-lg text-balance text-muted-foreground">Inkulator solves handwritten maths inside Excalidraw and tldraw. Everything stays on your device.</p>
+        <div className="mt-6 mb-8 flex flex-wrap justify-center gap-2.5"><Button asChild size="lg"><a href={STORE}>Add to Chrome</a></Button><Button asChild size="lg" variant="secondary"><a href={BOARD}>Open the board</a></Button></div>
+        <LiveBoard />
+      </section>
+
+      <section className="mx-auto mt-24 w-full max-w-[88rem] px-2 sm:mt-32 sm:px-4">
+        <div className="night rounded-[32px] bg-night px-6 py-16 text-night-ink sm:px-14 sm:py-24">
+          <h2 className={big + ' max-w-[14ch]'}>It answers in your handwriting.</h2>
+          <p className="mt-5 max-w-[34rem] text-lg text-balance text-night-soft">Six people, one sum. Each 53 is built from that person’s own 5 and 3, even the zigzag one.</p>
+          <div className="mt-14 grid items-center gap-x-20 gap-y-12 sm:mt-20 sm:grid-cols-2 sm:gap-y-16">{[0, 1, 2, 3, 4, 5].map(i => <Hand key={i} of={i} />)}</div>
+          <p className="mt-14 text-[15px] text-night-soft">Real symbols from the HWRT database. We only placed them in a line.</p>
         </div>
       </section>
-      <section aria-label="Try it"><LiveBoard /></section>
 
-      <section className="mt-28"><Head title="What it solves">Everything in <span className="text-answer">blue</span> was worked out and written by Inkulator.</Head>
-        <div className="grid overflow-hidden rounded-xl border sm:grid-cols-2 lg:grid-cols-3">{CELLS.map(([t, html]) => <figure key={t} className="-mr-px -mb-px border-r border-b p-6"><Drawn html={html} className="h-40" /><figcaption className="mt-5 text-[15px] text-muted-foreground">{t}</figcaption></figure>)}</div>
+      <section className={wrap + ' mt-24 sm:mt-32'}>
+        <h2 className={big + ' max-w-[16ch]'}>From fractions to matrices.</h2>
+        <p className="mt-5 max-w-[34rem] text-lg text-balance text-muted-foreground">Equations, trigonometry, calculus, complex numbers and graphs too. If it can’t solve something, it tells you why.</p>
+        <div className="mt-12 grid grid-cols-1 items-center justify-items-center gap-x-12 gap-y-12 sm:mt-16 sm:grid-cols-2 lg:grid-cols-3 lg:gap-x-16 lg:gap-y-16">
+          <Sheet html={P.fraction} /><Sheet html={P.area} /><Sheet html={P.limit} scale={.9} /><Sheet html={P.matrix} scale={.95} /><Sheet html={P.graph} scale={.8} /><Sheet html={P.root} scale={.9} />
+        </div>
       </section>
 
-      <section className="mt-28 grid gap-x-16 gap-y-4 lg:grid-cols-[1fr_1.35fr]">
-        <div><Head title={`${Math.round(total.percent)} of 100 lines read and solved correctly`}>We wrote 46 questions 160 times each, using the handwriting of {people} people the program had never seen. It counts only when the final answer is right.</Head><p className="-mt-4 text-[15px]"><Link className={link} href="/benchmarks">See the full results and how we tested</Link></p></div>
-        <Bars rows={subjects} label="Questions read and answered correctly, by subject" />
+      <section className={wrap + ' mt-24 sm:mt-32'}><Shots /></section>
+
+      <section className={wrap + ' mt-24 grid gap-x-20 gap-y-12 sm:mt-32 lg:grid-cols-[1.25fr_1fr]'}>
+        <div><h2 className={big}>It gets {Math.round(total.percent)} out of 100 right.</h2>
+          <p className="mt-5 max-w-[34rem] text-lg text-balance text-muted-foreground">We tested it on the handwriting of people it had never seen. The answer shows about 0.3 seconds after you write “=”. <Link className={link} href="/benchmarks">See every result</Link></p></div>
+        <div className="grid content-start gap-8 lg:pt-2"><div className="grid grid-cols-2 gap-8"><List title="Ahead of Apple Math Notes" items={AHEAD} /><List title="Where Apple is ahead" items={BEHIND} /></div>
+          <p className="text-[15px] text-balance text-muted-foreground">From lines typed on a Mac and Apple’s guides. Handwriting on an iPad is not tested yet. <Link className={link} href="/benchmarks#apple">How we compared</Link></p></div>
       </section>
 
-      <section className="mt-28"><Head title="Next to Apple Math Notes">Apple’s tool is good at everyday sums. Inkulator goes further into the maths you meet in class.</Head><Apple /></section>
+      <section className={wrap + ' mt-24 grid gap-x-20 gap-y-8 sm:mt-32 lg:grid-cols-[1fr_1.5fr]'}>
+        <h2 className={big}>Questions</h2>
+        <div><Accordion type="single" collapsible>{FAQ.map(([q, a]) => <AccordionItem key={q} value={q}><AccordionTrigger className="items-center py-5 text-lg font-medium hover:no-underline">{q}</AccordionTrigger><AccordionContent className="max-w-[60ch] pb-6 text-base text-muted-foreground">{a}</AccordionContent></AccordionItem>)}</Accordion></div>
+      </section>
 
-      <section className="mt-28"><Head title="Works on the board you already use">Answers and graphs become normal shapes that you can move, export and share. One extension covers Excalidraw and tldraw, in Chrome, Edge and Brave.</Head><Shots /></section>
-
-      <section className="mt-28 grid gap-x-16 lg:grid-cols-[1fr_1.35fr]"><Head title="Add it to your own app">One package with no dependencies. It runs in the visitor’s browser, so there is nothing to host and no key to buy. <Link className={link} href="/docs">Read the docs</Link></Head><CodeTabs list={KIT} /></section>
-
-      <section className="mt-28 grid gap-x-16 lg:grid-cols-[1fr_1.35fr]"><Head title="Questions">There is more in <Link className={link} href="/how">How it works</Link>.</Head>
-        <Accordion type="single" collapsible>{FAQ.map(([q, a]) => <AccordionItem key={q} value={q}><AccordionTrigger className="text-base">{q}</AccordionTrigger><AccordionContent className="max-w-[62ch] text-base text-muted-foreground">{a}</AccordionContent></AccordionItem>)}</Accordion>
+      <section className="mt-20 overflow-hidden text-center sm:mt-28">
+        <svg viewBox="0 -60 1200 310" className="h-auto w-[190%] max-w-none -translate-x-[34%] sm:w-full sm:translate-x-0" fill="none" strokeLinecap="round" aria-hidden="true">
+          <path d="M-30 78C260 58 620 48 1230 62" stroke="var(--foreground)" strokeWidth="44" /><path d="M-30 176C220 160 450 152 742 152" stroke="var(--answer)" strokeWidth="44" />
+          <g transform="translate(742 152) rotate(52) scale(.36) translate(-512 -872)"><Nib /></g>
+        </svg>
+        <div className={wrap + ' mt-10'}><h2 className={big}>Your turn.</h2><div className="mt-7 flex justify-center"><Button asChild size="lg"><a href={BOARD}>Write something</a></Button></div></div>
       </section>
     </main>
   );

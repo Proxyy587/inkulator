@@ -12,6 +12,9 @@ requires-python = ">=3.9"
 dependencies = ["anywidget>=0.9"]
 keywords = ["handwriting", "math", "jupyter", "whiteboard", "latex"]
 
+[project.urls]
+Repository = "https://github.com/Proxyy587/inkulator"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/inkulator"]
 artifacts = ["src/inkulator/board.js"]
