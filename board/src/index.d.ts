@@ -1,5 +1,7 @@
 export interface MathsLine {
   text: string; latex: string; mathml: string;
+  /** The same maths where every symbol carries data-i, its place in symbols. For letting people fix one. */
+  marked: string;
   /** False when a symbol was hard to read. */
   sure: boolean;
   kind: string | null;
@@ -16,6 +18,8 @@ export interface MathsState {
   /** Short replies beside lines that have no answer to write, such as a check or a line that can’t be solved. */
   notes: { key: string; tone: 'yes' | 'no' | 'info'; text: string; words: string; of: string[]; near: { x: number; y: number }; box: Box }[];
   lines: MathsLine[];
+  /** The line being written, when it could not be read well enough to solve. */
+  unclear: MathsLine | null;
   /** Set while the person has ink selected. guesses is empty when it is too much for one symbol. */
   selection: { key: string; box: Box; guesses: string[] } | null;
   /** Which line has the newest ink, or -1. */
@@ -48,6 +52,10 @@ export interface Maths {
   readonly offers: { show(): void; accept(key: string): boolean; dismiss(key: string): boolean; /** Takes a note away until the line changes. */ hush(key: string): boolean };
   /** Says what the selected ink is. False when nothing is selected. */
   teach(label: string): boolean;
+  /** What else this ink could be, best first. ids are a symbol's ids. */
+  guesses(ids: (string | number)[]): string[];
+  /** Says what this ink is. It stays read that way, and the shape is remembered. */
+  correct(ids: (string | number)[], label: string): boolean;
   forget(): void; refresh(): void; stop(): void;
   /** For building your own graph controls. mountPanel already has a full set. */
   readonly graphs: Graphs;

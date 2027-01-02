@@ -62,7 +62,7 @@
 .feedback[open], .feedback[open]::backdrop { animation: fade .15s ease-out; } @keyframes fade { from { opacity: 0; } }
 
 /* One shape rule: what you press is a full pill, what holds things has one soft corner. The board's own tools follow it. */
-:root .ink-bar, :root .ink-bar button { border-radius: 999px; } :root .ink-bar { padding: 3px; } @media (pointer: fine) { :root .ink-bar button { flex-basis: 32px; width: 32px; height: 32px; } :root .ink-bar svg { width: 17px; height: 17px; } } :root .mt { --mi-round: 16px; }
+:root .ink-bar, :root .ink-bar button { border-radius: 999px; } :root .ink-bar { padding: 3px; } @media (pointer: fine) { :root .ink-bar button { flex-basis: 32px; width: 32px; height: 32px; } :root .ink-bar svg { width: 17px; height: 17px; } } :root .mt { --mi-round: 10px; }
 
 /* Pictures drawn by the engine */
 .drawn svg { width: 100%; height: 100%; display: block; overflow: visible; }

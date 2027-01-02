@@ -18,7 +18,7 @@ export interface Reader {
   /** Single symbols, without looking at the whole line. */
   read(strokes: Stroke[]): ReadSymbol[];
   /** Reads whole maths and settles doubtful symbols by what makes sense together. Best for most uses. */
-  understand(strokes: Stroke[]): { symbols: ReadSymbol[]; lines: Line[]; tilt: number; cost: number; strokes: Point[][]; level(p: Point): Point; back(p: Point): Point };
+  understand(strokes: Stroke[], options?: { /** What a person said some ink is: stroke ids joined by commas, in order, to a label. These are never read differently. */ pins?: Map<string, string> }): { symbols: ReadSymbol[]; lines: Line[]; tilt: number; cost: number; strokes: Point[][]; level(p: Point): Point; back(p: Point): Point };
   // Writing at an angle is turned level before it is read. `tilt` is that angle in degrees, boxes and `strokes` are level, and back() gives the place on the page.
   teach(label: string, strokes: Stroke[]): void;
   forget(label?: string): void;
@@ -40,7 +40,8 @@ export interface Line { tree: Tree; latex: string; text: string; box: { x: numbe
 export function arrange(symbols: ReadSymbol[]): Line[];
 export function toLatex(tree: Tree): string;
 export function toText(tree: Tree): string;
-export function toMathML(tree: Tree): string;
+/** With the symbols that were read, every symbol in the result carries data-i, its place in that list. */
+export function toMathML(tree: Tree, symbols?: ReadSymbol[]): string;
 /** What each symbol turned out to be once the maths was understood, e.g. a leaning x that looked like "+". */
 export function finalLabels(tree: Tree): { ids: (string | number)[]; label: string }[];
 

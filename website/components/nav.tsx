@@ -34,7 +34,7 @@ export function Burger() {
   return (
     <div ref={box} className="min-[920px]:hidden">
       <Button ref={button} variant="ghost" size="icon" aria-expanded={open} aria-controls="menu" aria-label={open ? 'Close menu' : 'Open menu'} onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</Button>
-      <nav id="menu" aria-label="Pages" inert={!open} className={'absolute inset-x-0 top-full mt-2 grid origin-top gap-0.5 rounded-3xl glass p-2 transition-[opacity,scale] duration-150 ' + (open ? '' : 'pointer-events-none scale-[.97] opacity-0')}>
+      <nav id="menu" aria-label="Pages" inert={!open} className={'absolute inset-x-0 top-full mt-2 grid origin-top gap-0.5 rounded-3xl glass p-2 transition-opacity duration-[120ms] ' + (open ? '' : 'pointer-events-none opacity-0')}>
         <Items look={row} onPick={() => setOpen(false)} /><a href={GITHUB} className={row}>GitHub</a><a href={COFFEE} className={row}>Buy me a coffee</a>
       </nav>
     </div>

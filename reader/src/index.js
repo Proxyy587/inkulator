@@ -146,8 +146,10 @@ export function createReader({ model = defaultModel, samples = {}, minDot = 6, t
     return { list, cost: -Math.log(Math.max(1e-9, list[0].confidence)) };
   }
 
-  function prepare(input, want) {
-    const idx = [], pts = [], raw = []; input.forEach((s, i) => { const p = toPoints(s); if (p.length) raw.push([i, p]); });
+  /** pins: what a person said some ink is, as ids joined by commas -> label. */
+  const nameOf = ids => ids.map(String).sort().join();
+  function prepare(input, want, pins) {
+    const idx = [], pts = [], raw = [], pinned = new Set([...pins?.keys() ?? []].flatMap(k => k.split(','))), idsOf = g => g.flatMap(i => idx[i]).map(i => input[i].id ?? i); input.forEach((s, i) => { const p = toPoints(s); if (p.length) raw.push([i, p]); });
     for (const m of mend(raw.map(r => r[1]))) { idx.push(m.from.map(k => raw[k][0])); pts.push(m.points); }
     const dims = pts.map(s => { const b = bounds([s]); return Math.max(b.w, b.h); }), sorted = [...dims].sort((a, b) => b - a);
     const typical = sorted[sorted.length >> 2] ?? 0, memo = new Map();
@@ -159,6 +161,10 @@ export function createReader({ model = defaultModel, samples = {}, minDot = 6, t
       return memo.get(k);
     };
     const look = g => {
+      if (pinned.size) { const ids = idsOf(g), l = pins.get(nameOf(ids)); if (l) return { list: [{ label: l, confidence: 1 }], cost: 0 }; if (ids.length > 1 && ids.some(i => pinned.has(String(i)))) { const r = plainLook(g); return { ...r, cost: r.cost + 12 }; } }
+      return plainLook(g);
+    };
+    const plainLook = g => {
       if (g.length === 1 && holders.has(g[0])) return { list: [{ label: holders.get(g[0]), confidence: .95 }], cost: .05 };
       if (g.length === 1 && isDot(g[0])) return { list: [{ label: '.', confidence: .8 }], cost: tune.dot };
       let c = classify(g.map(i => pts[i]));
@@ -229,8 +235,8 @@ export function createReader({ model = defaultModel, samples = {}, minDot = 6, t
       if (c && before('(') <= before(')')) join([a, c], 'x');
     }
     return groups.map(g => {
-      const { list } = ask(g);
-      return { label: list[0].label, confidence: list[0].confidence, alternatives: list.slice(1, 5), lookalikes: LOOKALIKES[list[0].label] ?? [],
+      const own = pins?.get(nameOf(idsOf(g))), list = own ? [{ label: own, confidence: 1 }] : ask(g).list;
+      return { ...(own && { fixed: own }), label: list[0].label, confidence: list[0].confidence, alternatives: list.slice(1, 5), lookalikes: LOOKALIKES[list[0].label] ?? [],
         box: bounds(g.map(i => pts[i])), strokes: g.flatMap(i => idx[i]).sort((a, b) => a - b), ids: g.flatMap(i => idx[i]).sort((a, b) => a - b).map(i => input[i].id ?? i) };
     }).sort((a, b) => a.box.x + a.box.w / 2 - b.box.x - b.box.w / 2);
     }
@@ -248,12 +254,12 @@ export function createReader({ model = defaultModel, samples = {}, minDot = 6, t
 
     /** Reads whole maths: tries the doubtful symbols both ways and keeps the reading that makes sense. Returns { symbols, lines, tilt, strokes, level, back }.
      *  Tilted writing is turned level first: boxes and `strokes` are then level, and `back(point)` gives the place on the page. */
-    understand(input) {
+    understand(input, { pins } = {}) {
       const plain = input.map(toPoints), all = bounds(plain.flat().length ? plain : [[[0, 0]]]), mid = [all.x + all.w / 2, all.y + all.h / 2], same = p => p;
-      let best = { ...understand(prepare(input, tune.plans), tune), tilt: 0, strokes: plain }, limit = best.cost;
+      let best = { ...understand(prepare(input, tune.plans, pins), tune), tilt: 0, strokes: plain }, limit = best.cost;
       // Written at an angle? Turn it level and see whether it makes more sense. Level writing wins unless the other is clearly better.
       if (tune.tilt && input.length > 2) for (const { angle: d, votes } of slopes(mend(plain.filter(p => p.length)).map(m => m.points))) {
-        const turn = turner(-d, mid), strokes = plain.map(p => p.map(turn)), got = understand(prepare(strokes.map((points, i) => ({ id: input[i].id ?? i, points })), tune.plans), tune), cost = got.cost + tune.tilt * [1, .5, .15][Math.min(2, votes)] * (1 + Math.abs(d) / 20);
+        const turn = turner(-d, mid), strokes = plain.map(p => p.map(turn)), got = understand(prepare(strokes.map((points, i) => ({ id: input[i].id ?? i, points })), tune.plans, pins), tune), cost = got.cost + tune.tilt * [1, .5, .15][Math.min(2, votes)] * (1 + Math.abs(d) / 20);
         if (cost < limit) { limit = cost; best = { ...got, tilt: d, strokes }; }
       }
       const d = best.tilt; return { ...best, cost: limit, level: d ? turner(-d, mid) : same, back: d ? turner(d, mid) : same };

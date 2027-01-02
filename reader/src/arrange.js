@@ -255,7 +255,7 @@ function build(items) {
     return it;
   });
   // "L2" and "j00" are numbers that start with a careless 1: nobody writes a letter straight before a digit.
-  items = items.map((it, i) => { const n = it.node, next = items[i + 1]; return n.type === 'symbol' && ['L', 'j', 'l', 'I'].includes(n.label) && !it.sup.length && !it.sub.length && next?.node.type === 'symbol' && isDigit(next.node.label) ? { ...it, node: { ...n, label: '1' } } : it; });
+  items = items.map((it, i) => { const n = it.node, next = items[i + 1]; return n.type === 'symbol' && !n.fixed && ['L', 'j', 'l', 'I'].includes(n.label) && !it.sup.length && !it.sub.length && next?.node.type === 'symbol' && isDigit(next.node.label) ? { ...it, node: { ...n, label: '1' } } : it; });
   // sin, cos, log ... even when the reader said "5in" or "c0s".
   for (let i = 0; i < items.length; i++) for (const w of WORDS) {
     const part = items.slice(i, i + w.length);
@@ -360,25 +360,28 @@ export function toText(t) {
 }
 
 const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
-/** MathML: browsers draw this as real maths, with no library. */
-export function toMathML(t) {
+/** MathML: browsers draw this as real maths, with no library. Given the symbols that were read, each one on screen says which it is: data-i is its place in that list. */
+export function toMathML(t, symbols) {
+  const all = symbols?.map((s, i) => ({ ...s, i })) ?? [], idOf = l => [...l].map(String).sort().join(), within = ids => { const s = new Set(ids?.map(String)); return all.filter(a => a.ids.every(i => s.has(String(i)))).sort((a, b) => a.box.x - b.box.x); };
+  const tag = s => s ? ` data-i="${s.i}"` : '', same = ids => ids?.length ? all.find(a => idOf(a.ids) === idOf(ids)) : null;
+  const spelled = (word, ids, el) => { const p = all.length ? within(ids) : []; return p.length === word.length ? [...word].map((c, k) => el(c, tag(p[k]))).join('') : el(word, ''); };
   const row = r => `<mrow>${r ? inner(r) : ''}</mrow>`;
   const inner = t => {
     switch (t.type) {
       case 'row': return t.items.map(inner).join('');
-      case 'number': return `<mn>${t.value}</mn>`;
-      case 'symbol': return /[\p{L}∞]/u.test(t.label) ? `<mi>${esc(t.label)}</mi>` : `<mo>${esc(t.label === '-' ? '−' : t.label)}</mo>`;
-      case 'function': return `<mi>${t.name}</mi><mo>&#x2061;</mo>`;
+      case 'number': return spelled(t.value, t.ids, (c, d) => `<mn${d}>${c}</mn>`);
+      case 'symbol': return /[\p{L}∞]/u.test(t.label) ? `<mi${tag(same(t.ids))}>${esc(t.label)}</mi>` : `<mo${tag(same(t.ids))}>${esc(t.label === '-' ? '−' : t.label)}</mo>`;
+      case 'function': return spelled(t.name, t.ids, (c, d) => `<mi${d && ' mathvariant="normal"' + d}>${c}</mi>`) + '<mo>&#x2061;</mo>';
       case 'prime': return `<msup><mrow>${inner(t.base)}</mrow><mo>${'′'.repeat(t.count)}</mo></msup>`;
       case 'big': {
-        const o = t.name === 'lim' ? '<mo movablelimits="false">lim</mo>' : `<mo largeop="true" movablelimits="false">${t.name}</mo>`, k = t.name === '∫' ? ['msubsup', 'msub', 'msup'] : ['munderover', 'munder', 'mover'];
+        const o = t.name === 'lim' ? '<mo movablelimits="false">lim</mo>' : `<mo largeop="true" movablelimits="false"${tag(within(t.ids).filter(s => s.label === t.name).sort((a, b) => b.box.h - a.box.h)[0])}>${t.name}</mo>`, k = t.name === '∫' ? ['msubsup', 'msub', 'msup'] : ['munderover', 'munder', 'mover'];
         return t.below && t.above ? `<${k[0]}>${o}${row(t.below)}${row(t.above)}</${k[0]}>` : t.below ? `<${k[1]}>${o}${row(t.below)}</${k[1]}>` : t.above ? `<${k[2]}>${o}${row(t.above)}</${k[2]}>` : o;
       }
       case 'matrix': return `<mrow><mo stretchy="true">${t.open}</mo><mtable>${t.rows.map(r => `<mtr>${r.map(c => `<mtd>${row(c)}</mtd>`).join('')}</mtr>`).join('')}</mtable><mo stretchy="true">${t.close}</mo></mrow>`;
       case 'frac': return `<mfrac>${row(t.top)}${row(t.bottom)}</mfrac>`;
       case 'root': return t.index ? `<mroot>${row(t.inside)}${row(t.index)}</mroot>` : `<msqrt>${row(t.inside)}</msqrt>`;
-      case 'group': return `<mrow><mo>${t.open}</mo>${row(t.inside)}<mo>${t.close}</mo></mrow>`;
-      case 'power': if (isDegrees(t)) return `<mrow>${inner(t.base)}<mo>°</mo></mrow>`; { const b = `<mrow>${inner(t.base)}</mrow>`; return t.sup && t.sub ? `<msubsup>${b}${row(t.sub)}${row(t.sup)}</msubsup>` : t.sup ? `<msup>${b}${row(t.sup)}</msup>` : `<msub>${b}${row(t.sub)}</msub>`; }
+      case 'group': { const e = within(t.ids); return `<mrow><mo${tag(e.find(s => s.label === t.open))}>${t.open}</mo>${row(t.inside)}<mo${tag(e.findLast(s => s.label === t.close))}>${t.close}</mo></mrow>`; }
+      case 'power': if (isDegrees(t)) return `<mrow>${inner(t.base)}<mo${tag(same(t.sup?.items?.[0]?.ids))}>°</mo></mrow>`; { const b = `<mrow>${inner(t.base)}</mrow>`; return t.sup && t.sub ? `<msubsup>${b}${row(t.sub)}${row(t.sup)}</msubsup>` : t.sup ? `<msup>${b}${row(t.sup)}</msup>` : `<msub>${b}${row(t.sub)}</msub>`; }
     }
   };
   return `<math display="block">${row(t)}</math>`;
@@ -445,7 +448,7 @@ function lines(nodes) {
 
 export function arrange(symbols) {
   if (!symbols.length) return [];
-  let nodes = capitals(sense(fixBrackets(eights(symbols)))).map((s, i) => ({ type: 'symbol', label: s.label, box: s.box, alternatives: s.alternatives, lookalikes: s.lookalikes, ids: s.ids ?? [i] }));
+  let nodes = capitals(sense(fixBrackets(eights(symbols)))).map((s, i) => ({ type: 'symbol', label: s.fixed ?? s.label, fixed: s.fixed, box: s.box, alternatives: s.alternatives, lookalikes: s.lookalikes, ids: s.ids ?? [i] }));
   // A root can sit in a fraction, and a fraction in a root. Do whichever is inside first.
   nodes = big(nest(matrices(nodes)));
   return lines(nodes).flatMap(besides).map(l => { const tree = line(l); return { tree, latex: toLatex(tree), text: toText(tree).trim(), box: union(l.map(n => n.box)) }; });
@@ -453,7 +456,7 @@ export function arrange(symbols) {
 
 /** An 8 drawn as two circles, one touching the other from above. */
 function eights(symbols) {
-  const round = s => '0oO'.includes(s.label) && s.label.length === 1, ids = (s, i) => s.ids ?? [i];
+  const round = s => !s.fixed && '0oO'.includes(s.label) && s.label.length === 1, ids = (s, i) => s.ids ?? [i];
   for (let i = 0; i < symbols.length; i++) for (let j = 0; j < symbols.length; j++) {
     const a = symbols[i], b = symbols[j]; if (i === j || !round(a) || !round(b) || a.box.y >= b.box.y) continue;
     const gap = b.box.y - low(a.box), size = Math.min(a.box.h, b.box.h), share = Math.min(right(a.box), right(b.box)) - Math.max(a.box.x, b.box.x);

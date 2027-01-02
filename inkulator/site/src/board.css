@@ -5,4 +5,9 @@
 
 /* Same shape as the site: what you press is a full pill. */
 :root .ink-bar, :root .ink-bar button { border-radius: 999px; }
-:root .mt, :root .mi { --mi-round: 16px; }
+:root .mt { --mi-round: 10px; }
+
+/* The way back to the website. Not needed once the board is installed as an app. */
+.home { position: fixed; z-index: 3; left: calc(14px + env(safe-area-inset-left, 0px)); top: calc(14px + env(safe-area-inset-top, 0px)); display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); }
+.home:hover { background: var(--fill); } .home:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; } .home svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+@media (pointer: coarse) { .home { width: 44px; height: 44px; } } @media (display-mode: standalone) { .home { display: none; } }
